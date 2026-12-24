@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { GUARD_PORT } from './tests/network-guard.js';
 
 // Playwright's WebKit on Linux sometimes refuses an intact video, or never answers, and plays
 // it on the next try. Only WebKit is retried, in a fresh browser, and a retry shows as "flaky".
@@ -6,12 +7,16 @@ const webkitRetries = process.env.CI ? 2 : 0;
 
 export default defineConfig({
   testDir: './tests',
+  globalSetup: './tests/network-guard.js',
   fullyParallel: false,
   retries: 0,
   timeout: 45000,
   expect: { timeout: 10000 },
   reporter: [['list']],
-  use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure', storageState: { cookies: [], origins: [
+  use: { baseURL: 'http://127.0.0.1:4173', trace: 'retain-on-failure',
+    proxy: { server: `http://127.0.0.1:${GUARD_PORT}`, bypass: '127.0.0.1' },
+    ignoreHTTPSErrors: true,
+    storageState: { cookies: [], origins: [
     { origin: 'http://127.0.0.1:4173', localStorage: [
       { name: 'grab-attribution', value: 'off' },
       // GRAB_DESIGN=retro runs the whole suite in the Retro design.

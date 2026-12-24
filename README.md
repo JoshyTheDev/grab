@@ -1,12 +1,12 @@
 # Grab by Astronode
 
-A static, account-free client for saving videos, GIFs and images from public X posts. Media goes straight from X to your browser. There is no homelab dependency, advertising, analytics or tracking code. The one server-side part is a small optional [statistics Worker](stats/worker.js) that keeps aggregate export totals, and receives reports unless you turn that off in Settings.
+A static, account-free client for saving videos, GIFs and images from public X posts. Media goes straight from X to your browser. There is no homelab dependency, advertising or visitor tracking. The one server-side part is a small optional [statistics Worker](stats/worker.js) that keeps aggregate export totals, and receives reports unless you turn that off in Settings.
 
 The original Python CLI/FastAPI edition remains a separate self-hostable application. This standalone repository contains only the browser edition.
 
 ## Run and verify locally
 
-Requirements: Node.js 22 or newer, npm, FFmpeg/ffprobe for test fixture verification, and Playwright browser runtimes for Chromium, Firefox, and WebKit.
+Requirements: Node.js 22 or newer, npm, FFmpeg/ffprobe for test fixture verification, OpenSSL for the test network guard, and Playwright browser runtimes for Chromium, Firefox, and WebKit.
 
 ```sh
 npm ci
@@ -90,7 +90,9 @@ The reduced-core experiment and its measured tradeoffs are recorded in [FFmpeg e
 
 The public site is https://grab.astronode.net, on Cloudflare Pages with a statistics Worker and D1 database, all on Free plans. See [deployment and rollback](DEPLOYMENT.md).
 
-The private preview keeps its existing activity history. Browser storage is scoped to an origin, so the public domain starts with fresh preferences and activity. ## Worldwide totals
+The private preview keeps its existing activity history. Browser storage is scoped to an origin, so the public domain starts with fresh preferences and activity.
+
+## Worldwide totals
 
 The public site shows how many files people have exported. Reporting is **on by default**, and turning it off in Settings is remembered on that device. A report is four numbers (videos, GIFs, images, bytes) with no post, user or device identifier. Remembering local activity on the device is a separate setting, off by default.
 
@@ -98,7 +100,7 @@ The totals count exports handed to a browser or share sheet, **not confirmed sav
 
 | Safeguard in [stats/worker.js](stats/worker.js) | Limit |
 |---|---|
-| One report | 1 video up to 1 GiB, 1 GIF up to 128 MiB, or 8 images up to 32 MiB each |
+| One report | 1 video up to 1 GiB, 1 GIF up to 128 MiB, or up to 8 images totalling no more than 32 MiB per image |
 | All reports in one UTC day | 20,000 reports, 30,000 files and 1 TiB, checked in the same statement that writes |
 | One connecting IP, per Cloudflare location (approximate) | 10 reports and 30 reads a minute |
 | Page | Reads only while the totals are visible, every 5 minutes, backing off to hourly on failure |

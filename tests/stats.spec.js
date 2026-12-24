@@ -1,5 +1,5 @@
 // Worldwide statistics, end to end: the built page under its production hostname, the real
-// Worker, and the real schema in SQLite. Nothing here reaches the live service.
+// Worker, and the real schema in SQLite. network-guard.js fails the run if anything gets out.
 // Needs a build made with VITE_GRAB_WORLDWIDE=true, as `npm test` does.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -17,6 +17,14 @@ const video = { type: 'video', url: 'https://video.twimg.com/a.mp4', duration: 1
 const photo = (name) => ({ type: 'photo', url: `https://pbs.twimg.com/media/${name}.jpg`, width: 64, height: 48 });
 const DESKTOP = 'Mozilla/5.0 (X11; Linux x86_64)';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+// Requests a test deliberately leaves unanswered. They are aborted before the page closes,
+// because WebKit would otherwise send them to the real host.
+const held = [];
+const hold = (route) => { held.push(route); };
+test.afterEach(async () => {
+  await Promise.all(held.splice(0).map((route) => route.abort().catch(() => {})));
+});
 
 function database() {
   const db = new DatabaseSync(':memory:');
@@ -61,7 +69,7 @@ async function open(page, { media = [video], userAgent = DESKTOP, share, api, re
     }
     if (url.origin === ORIGIN) return route.fulfill({ response: await route.fetch({ url: LOCAL + url.pathname + url.search }) });
     if (url.hostname === 'api.fxtwitter.com') return route.fulfill({ json: { code: 200, tweet: { media: { all: media } } }, headers: cors });
-    if (url.hostname === 'video.twimg.com' && holdVideo && request.method() === 'GET') return undefined;
+    if (url.hostname === 'video.twimg.com' && holdVideo && request.method() === 'GET') return hold(route);
     if (url.hostname === 'video.twimg.com') return route.fulfill({ contentType: 'video/mp4', headers: cors, body: fixture });
     if (url.hostname === 'pbs.twimg.com') return route.fulfill({ contentType: 'image/jpeg', headers: cors, body: jpg });
     return route.abort();
@@ -224,7 +232,7 @@ const outages = {
   'an exhausted Workers quota': (route) => route.fulfill({ status: 429, contentType: 'text/html', body: '<h1>error code: 1027</h1>' }),
   'a fail-open origin page': (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>not statistics</h1>' }),
   'a network failure': (route) => route.abort(),
-  'a request that never answers': () => {},
+  'a request that never answers': hold,
 };
 for (const [name, api] of Object.entries(outages)) {
   test(`downloads work through ${name}`, async ({ page }) => {
