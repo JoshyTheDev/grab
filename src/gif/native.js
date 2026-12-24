@@ -150,6 +150,8 @@ export async function convertNative({ blob, url, videoWidth, videoHeight, durati
       worker.terminate();
     }
   };
+  // The frames are decoded in a worker, so ask here rather than leave it to fail there.
+  if (source === 'webcodecs' && !webCodecsAvailable()) throw new Error('This browser has no WebCodecs.');
   if (source !== 'auto') return attempt(source);
   if (webCodecsAvailable()) {
     try { return await attempt('webcodecs'); }

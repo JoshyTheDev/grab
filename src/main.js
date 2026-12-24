@@ -1,7 +1,7 @@
 import { attribute } from './attribution.js';
 import { recordExport, reportExports } from './activity.js';
 import { pulse, showProgress, showState } from './design.js';
-import { CONFIG, effectiveMemoryBudgetMiB, estimatedConversionMiB, memoryVideoLimit, shareLimit } from './config.js';
+import { CONFIG, effectiveMemoryBudgetMiB, estimatedConversionMiB, memoryVideoLimit, shareLimit, ffmpegExhaustsMemory } from './config.js';
 import { convertNative } from './gif/native.js';
 import { confirmSize, downloadMedia } from './media.js';
 import { lookupPost } from './resolvers/index.js';
@@ -580,6 +580,7 @@ async function fetchFile(index, variantIndex, operation, keep, prefix) {
       file.duration = await inspectDuration(file.url, signal);
       Object.assign(file, { width: preview.videoWidth, height: preview.videoHeight });
       if (entry.type === 'gif' && file.duration) await readOriginalGif(file);
+      if (file.duration === null) await readContainer(file, entry.type);
     }
     file.attributed = await attribute(blob, file.type).catch(() => blob);
     signal.throwIfAborted?.();
@@ -589,6 +590,16 @@ async function fetchFile(index, variantIndex, operation, keep, prefix) {
     releaseFile(file);
     throw error;
   }
+}
+
+// Without a preview there is no timing from the browser, so it is read from the file.
+async function readContainer(file, kind) {
+  try {
+    const { seconds, width, height } = await (await import('./gif-timing.js')).videoInfo(file.blob);
+    // The browser's converter needs the picture size too.
+    Object.assign(file, { containerSeconds: seconds, width, height });
+    if (kind === 'gif') await readOriginalGif(file);
+  } catch (error) { diagnose('gif-timing-failed', errorInfo(error)); }
 }
 
 // X keeps only an MP4 of an uploaded GIF. "Original" copies that MP4's size and speed.
@@ -816,7 +827,7 @@ function conversionMemoryCheck(blob) {
 function runNative(settings, operation, source) {
   const file = videoFile();
   return convertNative({
-    blob: file.blob, url: file.url, videoWidth: file.width, videoHeight: file.height, duration: file.duration,
+    blob: file.blob, url: file.url, videoWidth: file.width, videoHeight: file.height, duration: file.duration ?? file.containerSeconds,
     width: settings.width, fps: settings.fps, palette: settings.preset === 'high' ? 'frame' : 'adaptive',
     maxBytes: CONFIG.maxGifOutputBytes, source, signal: operation.controller.signal,
     onProgress(done, total) {
@@ -836,14 +847,15 @@ async function convertFFmpeg(settings, operation) {
   await engine.writeFile('xgrab-input.mp4', inputData);
   if (operation.cancelled) throw new Error('Conversion cancelled.');
   setState('Choosing GIF colours', 'working');
+  // One byte over the limit, so an output FFmpeg had to cut short is seen as too large.
   const exitCode = await engine.exec([
-    ...(GIF_PRESETS[settings.preset]?.decoder || []), '-i', 'xgrab-input.mp4', '-map', '0:v:0', '-an', '-vf', gifFilter(settings), '-loop', '0', '-fs', String(CONFIG.maxGifOutputBytes), 'xgrab-output.gif',
+    ...(GIF_PRESETS[settings.preset]?.decoder || []), '-i', 'xgrab-input.mp4', '-map', '0:v:0', '-an', '-vf', gifFilter(settings), '-loop', '0', '-fs', String(CONFIG.maxGifOutputBytes + 1), 'xgrab-output.gif',
   ], CONFIG.mediaTimeoutMs);
   diagnose('ffmpeg-exec-finished', { exitCode });
   if (operation.cancelled) throw new Error('Conversion cancelled.');
   if (exitCode !== 0) throw new Error('FFmpeg could not convert this clip. Try a shorter clip or lower width and frame rate.');
   const output = await engine.readFile('xgrab-output.gif');
-  if (output.byteLength > CONFIG.maxGifOutputBytes) throw new Error(`GIF output exceeds the configured ${Math.floor(CONFIG.maxGifOutputBytes / 1048576)} MiB limit.`);
+  if (output.byteLength > CONFIG.maxGifOutputBytes) throw Object.assign(new Error(`GIF output exceeds the configured ${Math.floor(CONFIG.maxGifOutputBytes / 1048576)} MiB limit. Use a smaller width, lower FPS or shorter clip.`), { final: true });
   return output;
 }
 
@@ -858,28 +870,35 @@ function stopFFmpeg(operation) {
 // Tries the browser's own converter first, then FFmpeg.
 async function makeGif(settings, operation) {
   if (engineChoice !== 'ffmpeg') {
+    // Without a preview the video cannot be played, but WebCodecs can still read the file itself.
+    const source = videoFile().duration === null ? 'webcodecs' : engineChoice;
     try {
       setState('Reading the video', 'working');
-      const { bytes, stats } = await runNative(settings, operation, engineChoice);
+      const { bytes, stats } = await runNative(settings, operation, source);
       diagnose('gif-native-finished', { ...stats, outputBytes: bytes.byteLength });
       return { output: bytes, converter: stats.source === 'webcodecs' ? 'WebCodecs' : 'browser video decoder' };
     } catch (error) {
       diagnose('gif-native-failed', errorInfo(error));
       if (operation.cancelled || error.final) throw error;
+      if (ffmpegExhaustsMemory(navigator.userAgent)) throw new Error('This browser cannot turn this video into a GIF: the backup converter would run it out of memory. Try Chrome or Firefox, or download the MP4.');
       setState('Loading the backup converter', 'working');
     }
   }
-  return { output: await convertFFmpeg(settings, operation), converter: 'FFmpeg' };
+  // A second attempt at a smaller size must not leave the first converter running.
+  try { return { output: await convertFFmpeg(settings, operation), converter: 'FFmpeg' }; }
+  finally { stopFFmpeg(operation); }
 }
 
 async function convertGif() {
   const file = videoFile();
   if (activeOperation || !file) return;
-  if (file.duration === null) {
+  // A video the browser would not preview has no duration, but it can still be converted.
+  const seconds = file.duration ?? file.containerSeconds;
+  if (!seconds) {
     setState('This browser cannot turn this video into a GIF. You can still download the MP4.', 'error');
     return;
   }
-  if (file.duration > CONFIG.maxGifSourceSeconds) {
+  if (seconds > CONFIG.maxGifSourceSeconds) {
     setState(`GIFs work for videos up to ${duration(CONFIG.maxGifSourceSeconds)} long. You can still download the MP4.`, 'error');
     return;
   }
@@ -887,7 +906,7 @@ async function convertGif() {
   try { settings = currentGifSettings(); }
   catch (error) { gifOptions.open = true; setState(networkFailureMessage(error), 'error'); return; }
 
-  diagnose('gif-conversion-start', { inputBytes: file.blob.size, durationSeconds: file.duration, ...settings, engineChoice });
+  diagnose('gif-conversion-start', { inputBytes: file.blob.size, durationSeconds: seconds, ...settings, engineChoice });
   const began = performance.now();
   let active;
   await run('gif-conversion', 'Reading the video', async (operation) => {
@@ -898,7 +917,10 @@ async function convertGif() {
       try { result = await makeGif(settings, operation); }
       catch (error) {
         if (!error.final || settings.preset !== 'original' || operation.cancelled) throw error;
-        settings = { width: Math.min(settings.width, GIF_PRESETS.balanced.width), fps: Math.min(settings.fps, GIF_PRESETS.balanced.fps), preset: 'balanced' };
+        const smaller = { width: Math.min(settings.width, GIF_PRESETS.balanced.width), fps: Math.min(settings.fps, GIF_PRESETS.balanced.fps), preset: 'balanced' };
+        // A small, slow GIF has nothing to give up; converting it again would only fail again.
+        if (smaller.width === settings.width && smaller.fps === settings.fps) throw error;
+        settings = smaller;
         reduced = true;
         result = await makeGif(settings, operation);
       }

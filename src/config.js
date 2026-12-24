@@ -41,6 +41,12 @@ export const memoryVideoLimit = (deviceMemoryGiB) => effectiveMemoryBudgetMiB(de
 // to the share sheet), so larger videos are downloaded instead, straight from disk.
 export const shareLimit = (deviceMemoryGiB) => effectiveMemoryBudgetMiB(deviceMemoryGiB) * 1048576 / 3;
 
+// WebKit on Linux goes on compiling FFmpeg's WebAssembly after a conversion and takes over
+// 16 GB, until the tab is killed. Ending the FFmpeg worker does not stop it.
+export function ffmpegExhaustsMemory(userAgent) {
+  return /\(X11;[^)]*Linux/.test(userAgent) && /AppleWebKit\//.test(userAgent) && !/Chrom(e|ium)\//.test(userAgent);
+}
+
 export function estimatedConversionMiB(inputBytes) {
   const inputMiB = inputBytes / 1048576;
   // Account for the kept input Blob, an FFmpeg input copy, a WASM filesystem

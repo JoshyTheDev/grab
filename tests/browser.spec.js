@@ -454,6 +454,131 @@ test('falls back to FFmpeg when browser-native conversion fails', async ({ page 
   expect(log).toContain('"converter":"FFmpeg"');
 });
 
+const failPreview = (page) => page.addInitScript(() => {
+  HTMLMediaElement.prototype.load = function load() {
+    if (this.getAttribute('src')) queueMicrotask(() => this.dispatchEvent(new Event('error')));
+  };
+});
+
+async function saveGif(page, testInfo) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Download GIF' }).click(),
+  ]);
+  const output = testInfo.outputPath('output.gif');
+  await download.saveAs(output);
+  return probe(output);
+}
+
+// A video the browser will not preview can still be converted: both converters read the file itself.
+for (const [converter, webCodecs] of [['WebCodecs', true], ['FFmpeg', false]]) {
+  test(`converts with ${converter} when the video cannot be previewed`, async ({ page }, testInfo) => {
+    await failPreview(page);
+    if (!webCodecs) await page.addInitScript(() => Object.defineProperty(window, 'VideoDecoder', { value: undefined }));
+    await page.goto('/?diagnostics=1');
+    test.skip(webCodecs && await page.evaluate(() => typeof VideoDecoder !== 'function'), 'This browser build has no WebCodecs.');
+    await mockMetadata(page, { mediaURLs: [videoOne] });
+    await mockVideo(page, videoOne);
+    await requestPost(page);
+    await expect(page.getByText(/cannot preview it/)).toBeVisible();
+    await page.getByRole('button', { name: 'GIF', exact: true }).click();
+    await page.getByRole('button', { name: 'Convert to GIF' }).click();
+    await expect(page.getByText(/GIF is ready/)).toBeVisible({ timeout: 45000 });
+    await expect(page.locator('#diagnostic-log')).toContainText(`"converter":"${converter}"`);
+    expect((await saveGif(page, testInfo)).streams[0].codec_name).toBe('gif');
+  });
+}
+
+test('does not start FFmpeg in WebKit on Linux, where it runs out of memory', async ({ page }) => {
+  await failPreview(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'VideoDecoder', { value: undefined });
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15' });
+  });
+  let wasmCalls = 0;
+  page.on('request', (request) => { if (request.url().includes('ffmpeg-core.wasm.gz')) wasmCalls += 1; });
+  await page.goto('/');
+  await mockMetadata(page, { mediaURLs: [videoOne] });
+  await mockVideo(page, videoOne);
+  await requestPost(page);
+  await page.getByRole('button', { name: 'GIF', exact: true }).click();
+  await page.getByRole('button', { name: 'Convert to GIF' }).click();
+  await expect(page.getByRole('status')).toContainText('would run it out of memory');
+  expect(wasmCalls).toBe(0);
+});
+
+// Stands in for a clip whose GIF is too long to fit: the first `count` files FFmpeg hands back are
+// one byte over the limit, as `-fs` leaves them when it has to cut an output short.
+const overLimit = 32 * 1048576 + 1;
+const oversizeFFmpegOutput = (page, count) => page.addInitScript(({ count, size }) => {
+  let left = count;
+  window.__fileLimits = [];
+  const post = Worker.prototype.postMessage;
+  Worker.prototype.postMessage = function (message, ...rest) {
+    if (message?.type === 'EXEC') window.__fileLimits.push(message.data.args[message.data.args.indexOf('-fs') + 1]);
+    return post.call(this, message, ...rest);
+  };
+  const onmessage = Object.getOwnPropertyDescriptor(Worker.prototype, 'onmessage');
+  Object.defineProperty(Worker.prototype, 'onmessage', { ...onmessage, set(handler) {
+    onmessage.set.call(this, ({ data }) => handler({ data: data.type === 'READ_FILE' && left-- > 0 ? { ...data, data: new Uint8Array(size) } : data }));
+  } });
+}, { count, size: overLimit });
+
+async function convertGifPost(page, clip, width, height) {
+  await page.route('https://api.fxtwitter.com/**', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { code: 200, tweet: { media: { all: [{ type: 'gif', url: videoOne, width, height, variants: [{ url: videoOne, bitrate: 0, content_type: 'video/mp4' }] }] } } },
+  }));
+  await mockVideo(page, videoOne, { handle: (route) => route.fulfill({
+    status: 200, contentType: 'video/mp4', headers: { 'access-control-allow-origin': '*', 'content-length': String(clip.byteLength) }, body: clip,
+  }) });
+  await page.goto('/?engine=ffmpeg&diagnostics=1');
+  await findPost(page);
+  await page.getByRole('button', { name: 'Convert to GIF' }).click();
+}
+
+test('makes an FFmpeg GIF smaller when the original size comes out too large', async ({ page }, testInfo) => {
+  await oversizeFFmpegOutput(page, 1);
+  await convertGifPost(page, under2MiBFixture, 1920, 1080);
+  await expect(page.getByRole('status')).toHaveText('GIF is ready at 480 px, because the original size came out too large', { timeout: 40000 });
+  expect((await saveGif(page, testInfo)).streams[0].width).toBe(480);
+  // FFmpeg has to be allowed past the limit, or a cut-off GIF would look like one that fitted.
+  expect(await page.evaluate(() => window.__fileLimits)).toEqual([String(overLimit), String(overLimit)]);
+});
+
+test('says so when an FFmpeg GIF cannot fit the limit even when reduced', async ({ page }) => {
+  await oversizeFFmpegOutput(page, 2);
+  await convertGifPost(page, under2MiBFixture, 1920, 1080);
+  await expect(page.getByRole('status')).toContainText('exceeds the configured 32 MiB limit', { timeout: 40000 });
+  await expect(page.getByRole('button', { name: 'Download GIF' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__fileLimits.length)).toBe(2);
+});
+
+test('does not repeat an identical conversion when a small GIF is over the limit', async ({ page }) => {
+  await oversizeFFmpegOutput(page, 1);
+  await convertGifPost(page, fixture, 160, 90);
+  await expect(page.getByRole('status')).toContainText('exceeds the configured 32 MiB limit', { timeout: 40000 });
+  expect(await page.evaluate(() => window.__fileLimits.length)).toBe(1);
+});
+
+test('keeps the original size and speed of a GIF post that cannot be previewed', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.load = function load() {
+      if (this.getAttribute('src')) queueMicrotask(() => this.dispatchEvent(new Event('error')));
+    };
+  });
+  await page.goto('/?diagnostics=1');
+  await page.route('https://api.fxtwitter.com/**', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { code: 200, tweet: { media: { all: [{ type: 'gif', url: videoOne, width: 160, height: 90, variants: [{ url: videoOne, bitrate: 0, content_type: 'video/mp4' }] }] } } },
+  }));
+  await mockVideo(page, videoOne);
+  await findPost(page);
+  await expect(page.locator('#details')).toContainText('160 × 90');
+  await page.getByRole('button', { name: 'Convert to GIF' }).click();
+  await expect(page.getByText(/GIF is ready/)).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#diagnostic-log')).toContainText('"width":160,"fps":10,"preset":"original"');
+});
+
 test('cancels browser-native conversion', async ({ page }) => {
   await page.goto('/?engine=video');
   await mockMetadata(page, { mediaURLs: [videoOne] });

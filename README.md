@@ -28,7 +28,7 @@ For a clean machine, install the test browsers first with `npx playwright instal
 3. Every returned URL is validated, and files come directly from `video.twimg.com` or `pbs.twimg.com`. No media passes through the host.
 4. The controls follow the attachment. Videos offer MP4 or GIF and a quality; native GIFs start on GIF; photos download as delivered (`name=orig`), one at a time or all together.
 5. Files stream chunk by chunk into the browser's private disk storage, and preview, saving and conversion read from there. A dropped connection resumes where it stopped. Up to 1 GB is kept for reuse, oldest deleted first.
-6. GIF conversion uses the browser's video decoder and a small encoder in a Web Worker; a locally hosted FFmpeg WASM core loads only if that fails.
+6. GIF conversion uses the browser's video decoder and a small encoder in a Web Worker; a locally hosted FFmpeg WASM core loads only if that fails. A video the browser cannot preview is still converted: both converters read the file itself. WebKit on Linux never starts FFmpeg automatically, because compiling it there takes over 16 GB of memory and the tab is killed.
 
 Facts the design relies on:
 
