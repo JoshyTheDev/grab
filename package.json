@@ -1,0 +1,33 @@
+{
+  "name": "grab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Static browser-side public X video downloader with local GIF conversion",
+  "scripts": {
+    "prep-assets": "node scripts/copy-ffmpeg-assets.mjs",
+    "dev": "npm run prep-assets && vite --host 127.0.0.1 --port 4173 --strictPort",
+    "build": "npm run prep-assets && vite build",
+    "test:unit": "node --test test-security.mjs test-media.mjs test-config.mjs test-release.mjs",
+    "test:serve": "node scripts/serve-dist.mjs",
+    "test:e2e": "playwright test",
+    "test": "npm run build && npm run check:bundle && npm run test:unit && npm run test:e2e",
+    "check:bundle": "node scripts/check-bundle.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-2.0-or-later",
+  "dependencies": {
+    "@ffmpeg/core": "0.13.0",
+    "@ffmpeg/ffmpeg": "0.13.0",
+    "gifenc": "1.0.3",
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.5"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

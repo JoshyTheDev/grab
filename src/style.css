@@ -1,0 +1,169 @@
+/* Shared structure and behaviour. Everything visual lives in split.css (the default
+   design) and retro.css, which style the same elements. */
+@import './split.css';
+@import './retro.css';
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-width: 320px; overflow-x: clip; }
+button, input, select { margin: 0; color: inherit; font: inherit; letter-spacing: inherit; border-radius: 0; }
+button, summary, select { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button { border: 0; padding: 0; background: none; }
+a { color: inherit; text-underline-offset: 4px; }
+p, h1, h2, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
+svg { display: block; overflow: visible; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:disabled { -webkit-text-fill-color: currentColor; opacity: 1; cursor: default; }
+
+.app, .page {
+  overflow-x: clip;
+  padding: calc(12px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+.top { display: flex; justify-content: space-between; align-items: center; }
+#settings-open { min-height: 44px; }
+
+/* Downloader. The progress row replaces the button at the same height, and the status
+   line is always reserved, so nothing below ever moves. */
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; }
+form > * { grid-column: 1 / -1; min-width: 0; }
+.field { position: relative; isolation: isolate; }
+.feedback, .feedback-line { display: contents; }
+#progress { grid-column: 1; order: 1; }
+#cancel { grid-column: 2; order: 2; }
+#status { grid-column: 1 / -1; order: 3; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.working #status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.help { order: 4; }
+.link { padding: 12px 0; margin: -12px 0; text-decoration: underline; text-underline-offset: 4px; }
+#post-url { width: 100%; text-overflow: ellipsis; appearance: none; }
+#post-url::placeholder { opacity: 1; }
+progress { display: block; width: 100%; appearance: none; border: 0; }
+progress::-webkit-progress-bar { background: transparent; }
+
+#choices { display: flex; flex-wrap: wrap; align-items: center; }
+#attachments, #gif-options { flex: 1 0 100%; min-width: 0; }
+#attachment-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(76px, 1fr); overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+#attachment-list button { position: relative; height: 76px; overflow: hidden; }
+#attachment-list img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#attachment-list span { position: absolute; right: 0; bottom: 0; padding: 2px 6px; font-variant-numeric: tabular-nums; }
+#attachment-list .attachment-origin { inset: 0 auto auto 0; }
+.segmented { display: flex; }
+#quality-row { position: relative; flex: 1 1 0; min-width: min(100%, 320px); }
+#quality { width: 100%; text-overflow: ellipsis; appearance: none; }
+
+/* Settings rows: the whole row is the control. */
+.row { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 48px; white-space: nowrap; }
+summary.row { list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.row :is(select, input) { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 0 0 50%; border: 0; background: transparent; text-align: right; text-align-last: right; appearance: none; }
+.row input { font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+.row input::-webkit-inner-spin-button { display: none; }
+
+#media:not(:has(> :is(video, img):not([hidden]), > figcaption:not(:empty))) { display: none; }
+#media { --tall: max(200px, 44svh); position: relative; z-index: 2; }
+#media :is(video, img) { display: block; max-width: 100%; max-height: var(--tall); margin: 0 auto; object-fit: contain; }
+#media video { min-width: min(100%, 300px); }
+#media[data-sized] :is(video, img) { width: min(100%, var(--tall) * var(--ratio)); min-width: 0; height: auto; aspect-ratio: var(--ratio); }
+figcaption { font-variant-numeric: tabular-nums; }
+figcaption:empty { display: none; }
+
+.stats dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.extras:not(:has(> :not([hidden]))) { display: none; }
+.disclosure summary { display: flex; align-items: center; min-height: 44px; width: fit-content; }
+.disclosure p { margin: 0 0 8px; }
+#diagnostics button { min-height: 44px; padding: 0 12px; border: 2px solid; }
+#diagnostics button:disabled { opacity: .5; }
+.diagnostic-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#diagnostic-log { max-height: 38vh; overflow: auto; padding: 12px; border: 2px solid; font-size: 11px; line-height: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#benchmark-note { white-space: pre-line; }
+
+footer nav { display: flex; flex-wrap: wrap; }
+footer nav a { line-height: 44px; }
+
+#settings { width: min(500px, calc(100% - 24px)); max-height: calc(100dvh - 24px); margin: auto; overflow: auto; overscroll-behavior: contain; }
+#settings.closing { pointer-events: none; }
+@media (pointer: coarse) { :root:has(#settings[open]) { overflow: hidden; } }
+.curtain { position: fixed; z-index: 1; background: #fff; mix-blend-mode: difference; pointer-events: none; }
+.settings-heading { display: flex; justify-content: space-between; align-items: center; }
+.settings-heading button { min-height: 44px; min-width: 64px; }
+.designs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.designs legend { padding: 0; margin-bottom: 8px; }
+.design { position: relative; cursor: pointer; }
+.design input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.swatch { display: flex; align-items: center; justify-content: center; height: 84px; margin-bottom: 6px; }
+/* Each swatch always shows its own design, whichever one is active. */
+.design-split .swatch { gap: 3px; color: #0c0c0c; background: #f1f1ef; border-radius: 18px; }
+.design-split .mark-gr { width: 36%; max-width: 46px; transform: translateY(6px); }
+.design-split .mark-ab { width: 43.6%; max-width: 56px; transform: translateY(-7px); }
+.design-retro .swatch { background: #1a20c4; }
+.design-retro .mark-scan { width: 78%; max-width: 112px; fill: #f3f3ff; }
+.design-retro .line-7 { fill: #ffe34d; }
+.setting-option { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: 16px; min-height: 60px; padding: 8px 0; cursor: pointer; }
+.setting-option small { display: block; }
+.setting-option input { appearance: none; position: relative; width: 56px; height: 44px; font-size: 16px; cursor: pointer; }
+.setting-option input::before { content: ""; position: absolute; inset: 7px 0; }
+.setting-option input::after { content: ""; position: absolute; top: 13px; left: 6px; width: 18px; height: 18px; transition: translate .15s; }
+.setting-option input:checked::after { translate: 26px; }
+#activity-reset { min-height: 44px; margin-top: 8px; text-decoration: underline; text-underline-offset: 4px; }
+.settings-note:empty { display: none; }
+.settings-note a { display: inline-block; line-height: 44px; }
+
+/* Supporting pages */
+.back { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
+article { max-width: 72ch; overflow-wrap: break-word; }
+article h1 { text-wrap: balance; }
+article p, article ul, article table, article pre { margin: 0 0 20px; }
+article ul { padding-left: 24px; }
+article li { margin-bottom: 8px; }
+article code { overflow-wrap: anywhere; }
+article pre { padding: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+article pre code { overflow-wrap: normal; }
+article table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 21px; }
+article :is(th, td) { padding: 12px 16px 12px 0; text-align: left; vertical-align: top; }
+article th:nth-child(2) { width: 48%; }
+@media (max-width: 700px) {
+  article table, article tbody, article tr, article td { display: block; }
+  article thead { display: none; }
+  article tr { padding: 12px 0; }
+  article td { padding: 0 0 4px; border: 0; }
+}
+
+/* The converter's hidden frame source; iOS needs it on the page. */
+.gif-source { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Keep the current link editable without the reset action covering its text. */
+.field { display: flex; align-items: stretch; }
+.field #post-url { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+.field #post-url:focus { text-overflow: clip; }
+#new-link {
+  flex: none; min-height: 44px; padding: 0 12px; margin: 4px;
+  border-inline-start: 1px solid currentColor; font-size: 13px;
+  white-space: nowrap; text-underline-offset: 4px;
+}
+#new-link:is(:hover, :focus-visible) { text-decoration: underline; }
+#world-activity:not([data-known]) dl { display: none; }
+#world-activity:not([data-known]) h2 { padding-left: 0; }
+#world-activity:not([data-known]) { align-content: start; grid-template-rows: auto; }
+#world-activity:not([data-known]) > p { grid-area: auto; margin-top: 2px; }
+:root:not([data-theme=retro]) .primary:active { box-shadow: inset 0 0 0 3px var(--dim); scale: none; }
+:root:not([data-theme=retro])[data-pulse=export] .primary { animation: split-fill .24s var(--soft); }
+@media (min-width: 900px) {
+  :root:not([data-theme=retro]) .stage {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.55fr) minmax(0, 1.21fr);
+    gap: clamp(22px, 2.7vw, 54px);
+  }
+  :root:not([data-theme=retro]) .hold { max-width: 900px; }
+  :root:not([data-theme=retro]) #post-url { font-size: clamp(18px, 1.5vw, 26px); }
+  :root[data-theme=retro] #post-url:not(:placeholder-shown) { font-size: clamp(21px, 2.15vw, 34px); }
+  #new-link { padding-inline: 16px; font-size: 14px; }
+  :is(figcaption, .activity > p, footer, .settings-note) { font-size: 14px; line-height: 1.55; }
+  .setting-option small { font-size: 13px; line-height: 1.5; }
+  #media { --tall: clamp(280px, 50svh, 680px); }
+}
+.stage > svg { pointer-events: none; }
+:root[data-theme=retro] .field:has(#post-url:focus) #new-link { color: var(--bg); }

@@ -1,0 +1,20 @@
+node_modules/
+dist/
+public/ffmpeg/
+__pycache__/
+.playwright-cli/
+*.log
+test-results/
+playwright-report/
+# Generated from legal/ and public/licenses/ by scripts/build-pages.mjs
+/privacy.html
+/terms.html
+/licences.html
+/source.html
+/licence-*.html
+
+.env
+.env.*
+!.env.example
+.wrangler/
+shortcut/*.shortcut

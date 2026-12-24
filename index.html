@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#f1f1ef" />
+    <script src="/theme.js"></script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Grab by Astronode · save media from X</title>
+    <meta name="description" content="Save videos, GIFs and images from public X posts in your browser." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <p><span class="top-name">Grab </span>by Astronode</p>
+        <button type="button" id="settings-open" aria-haspopup="dialog">Settings</button>
+      </header>
+
+      <div class="stage">
+      <h1 class="sr-only">Grab</h1>
+      <!--mark:gr-->
+      <!--mark:scan-->
+      <div class="hold">
+      <form id="post-form" novalidate>
+        <label class="sr-only" for="post-url">X post link</label>
+        <div class="field"><input id="post-url" name="url" type="url" inputmode="url" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste an X link" /><button id="new-link" type="button" hidden>New link</button></div>
+
+        <figure id="media">
+          <video id="preview" controls playsinline preload="metadata" aria-label="Video preview" hidden></video>
+          <img id="picture" alt="Preview" hidden />
+          <figcaption id="details"></figcaption>
+        </figure>
+
+        <div id="choices" hidden>
+        <div id="attachments" role="group" aria-labelledby="attachment-label" hidden>
+          <p id="attachment-label"></p>
+          <div id="attachment-list"></div>
+        </div>
+
+        <div id="formats" class="segmented" role="group" aria-label="Output format">
+          <button id="mp4-mode" type="button" class="selected" aria-pressed="true">MP4</button>
+          <button id="gif-mode" type="button" aria-pressed="false">GIF</button>
+        </div>
+
+        <label id="quality-row" hidden><span class="sr-only">Quality</span><select id="quality"></select></label>
+
+        <details id="gif-options" class="group" hidden>
+          <summary class="row"><span>GIF settings</span><span id="gif-summary" class="value">Balanced</span></summary>
+          <fieldset id="gif-settings">
+            <legend class="sr-only">GIF settings</legend>
+            <label class="row"><span>Quality</span><select id="preset">
+              <option value="fast">Fast</option>
+              <option value="balanced" selected>Balanced</option>
+              <option value="high">High</option>
+              <option value="custom">Custom</option>
+            </select></label>
+            <label class="row"><span>Width in pixels</span><input id="width" type="number" min="64" max="720" step="1" value="480" inputmode="numeric" /></label>
+            <label class="row"><span>Frames per second</span><input id="fps" type="number" min="1" max="15" step="1" value="12" inputmode="numeric" /></label>
+          </fieldset>
+        </details>
+        </div>
+
+        <button id="primary" class="primary" type="submit">Get media</button>
+
+        <div id="result" class="feedback">
+          <div class="feedback-line">
+            <p id="status" role="status" aria-live="polite" aria-atomic="true"></p>
+            <button id="cancel" type="button" hidden>Cancel</button>
+          </div>
+          <progress id="progress" max="100" aria-label="Progress" hidden></progress>
+        </div>
+        <p id="cdn-help" class="help" hidden>Not saving? <a id="cdn-link" target="_blank" rel="noopener noreferrer">Open the video on X’s server</a> and save it from there.</p>
+        <p id="download-help" class="help" hidden>Share sheet not opening? <button type="button" class="link">Save to Files instead</button></p>
+      </form>
+      </div>
+      <!--mark:ab-->
+      </div>
+
+      <div class="extras">
+
+      <details id="shortcut" class="disclosure" hidden>
+        <summary>Save from X’s share menu</summary>
+        <p><a id="shortcut-link">Add the Grab Shortcut</a>, then in X tap Share and choose Grab by Astronode. The video goes to Photos without opening this page.</p>
+        <p>The first run asks to connect to vxTwitter and X’s video server, and to add to Photos.</p>
+      </details>
+
+      <details id="diagnostics" class="disclosure" hidden>
+        <summary>Diagnostics</summary>
+        <p>Captured only on this device. It is not uploaded. Save the report to pass it on.</p>
+        <p id="benchmark-note">Load an MP4, then compare converters with the current GIF settings.</p>
+        <button id="benchmark-gif" type="button" disabled>Compare GIF converters</button>
+        <div class="diagnostic-actions"><button id="save-diagnostics" type="button">Save diagnostic report</button><button id="clear-diagnostics" type="button">Clear</button></div>
+        <pre id="diagnostic-log" aria-live="polite"></pre>
+      </details>
+
+      </div>
+
+      <aside class="stats" aria-label="Export totals">
+        <section id="world-activity" class="activity unconfigured" aria-labelledby="world-heading">
+          <h2 id="world-heading">Everyone</h2>
+          <dl>
+            <div class="total"><dt>Files</dt><dd data-stat="files">–</dd></div>
+            <div class="total"><dt>Size</dt><dd data-stat="bytes">–</dd></div>
+            <div class="share"><dt>Videos</dt><dd data-stat="mp4">–</dd></div>
+            <div class="share"><dt>GIFs</dt><dd data-stat="gif">–</dd></div>
+            <div class="share"><dt>Images</dt><dd data-stat="image">–</dd></div>
+          </dl>
+          <p id="world-totals" aria-live="polite">Worldwide totals are unavailable on this site</p>
+        </section>
+        <section id="activity" class="activity" aria-labelledby="activity-heading">
+          <h2 id="activity-heading">You</h2>
+          <dl>
+            <div class="total"><dt>Files</dt><dd data-stat="files">0</dd></div>
+            <div class="total"><dt>Size</dt><dd data-stat="bytes">0</dd></div>
+            <div class="share"><dt>Videos</dt><dd data-stat="mp4">0</dd></div>
+            <div class="share"><dt>GIFs</dt><dd data-stat="gif">0</dd></div>
+            <div class="share"><dt>Images</dt><dd data-stat="image">0</dd></div>
+          </dl>
+        </section>
+      </aside>
+
+      <dialog id="settings" aria-labelledby="settings-title">
+        <div class="settings-heading">
+          <h2 id="settings-title">Settings</h2>
+          <form method="dialog"><button autofocus>Done</button></form>
+        </div>
+        <fieldset class="designs">
+          <legend>Design</legend>
+          <label class="design design-split"><input type="radio" name="design" value="split" checked><span class="swatch"><!--mark:gr--><!--mark:ab--></span><span>Standard</span></label>
+          <label class="design design-retro"><input type="radio" name="design" value="retro"><span class="swatch"><!--mark:scan--></span><span>Retro</span></label>
+        </fieldset>
+        <label class="setting-option">
+          <span>Add a Grab export note to compatible files<small>Turn off for an unchanged source download.</small></span>
+          <input id="export-attribution" type="checkbox" role="switch" checked>
+        </label>
+        <label class="setting-option">
+          <span>Remember activity on this device<small>Files count once handed to your browser or share sheet.</small></span>
+          <input id="remember-activity" type="checkbox" role="switch">
+        </label>
+        <label id="report-option" class="setting-option" hidden>
+          <span>Contribute to worldwide export totals<small>Shares file counts, types and bytes with Grab through Cloudflare.</small></span>
+          <input id="report-exports" type="checkbox" role="switch">
+        </label>
+        <button id="activity-reset" type="button">Reset activity</button>
+        <p id="settings-status" role="status" class="settings-note"></p>
+        <p class="settings-note"><a href="/privacy.html">Privacy details</a></p>
+      </dialog>
+
+      <footer>
+        <p>Post lookups share the post ID and your IP address with FxTwitter or vxTwitter.</p>
+        <p>Independent of X Corp. Save only media you have permission to save.</p>
+        <nav aria-label="Supporting pages"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of Use</a><a href="/licences.html">Licences</a><a href="/source.html">FFmpeg Source</a></nav>
+      </footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,1 @@
+The full licence texts are in `public/licenses/`: GPL-2.0 for the distributed FFmpeg WASM core, MIT for the `@ffmpeg/ffmpeg` wrapper and gifenc, and MPL-2.0 for Mediabunny. The site shows them as pages built by `scripts/build-pages.mjs`. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [source offer](SOURCE_OFFER.md).
