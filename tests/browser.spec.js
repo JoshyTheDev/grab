@@ -454,6 +454,49 @@ test('falls back to FFmpeg when browser-native conversion fails', async ({ page 
   expect(log).toContain('"converter":"FFmpeg"');
 });
 
+// A video the browser will not preview can still be converted, because FFmpeg reads the file itself.
+test('converts with FFmpeg when the video cannot be previewed', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.load = function load() {
+      if (this.getAttribute('src')) queueMicrotask(() => this.dispatchEvent(new Event('error')));
+    };
+  });
+  await page.goto('/?diagnostics=1');
+  await mockMetadata(page, { mediaURLs: [videoOne] });
+  await mockVideo(page, videoOne);
+  await requestPost(page);
+  await expect(page.getByText(/cannot preview it/)).toBeVisible();
+  await page.getByRole('button', { name: 'GIF', exact: true }).click();
+  await page.getByRole('button', { name: 'Convert to GIF' }).click();
+  await expect(page.getByText(/GIF is ready/)).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#diagnostic-log')).toContainText('"converter":"FFmpeg"');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'), page.getByRole('button', { name: 'Download GIF' }).click(),
+  ]);
+  const output = testInfo.outputPath('no-preview.gif');
+  await download.saveAs(output);
+  expect(probe(output).streams[0].codec_name).toBe('gif');
+});
+
+test('keeps the original size and speed of a GIF post that cannot be previewed', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.load = function load() {
+      if (this.getAttribute('src')) queueMicrotask(() => this.dispatchEvent(new Event('error')));
+    };
+  });
+  await page.goto('/?diagnostics=1');
+  await page.route('https://api.fxtwitter.com/**', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: { code: 200, tweet: { media: { all: [{ type: 'gif', url: videoOne, width: 160, height: 90, variants: [{ url: videoOne, bitrate: 0, content_type: 'video/mp4' }] }] } } },
+  }));
+  await mockVideo(page, videoOne);
+  await findPost(page);
+  await expect(page.locator('#details')).toContainText('160 × 90');
+  await page.getByRole('button', { name: 'Convert to GIF' }).click();
+  await expect(page.getByText(/GIF is ready/)).toBeVisible({ timeout: 45000 });
+  await expect(page.locator('#diagnostic-log')).toContainText('"width":160,"fps":10,"preset":"original"');
+});
+
 test('cancels browser-native conversion', async ({ page }) => {
   await page.goto('/?engine=video');
   await mockMetadata(page, { mediaURLs: [videoOne] });

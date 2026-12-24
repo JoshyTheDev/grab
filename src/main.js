@@ -580,6 +580,7 @@ async function fetchFile(index, variantIndex, operation, keep, prefix) {
       file.duration = await inspectDuration(file.url, signal);
       Object.assign(file, { width: preview.videoWidth, height: preview.videoHeight });
       if (entry.type === 'gif' && file.duration) await readOriginalGif(file);
+      if (file.duration === null) await readContainer(file, entry.type);
     }
     file.attributed = await attribute(blob, file.type).catch(() => blob);
     signal.throwIfAborted?.();
@@ -589,6 +590,15 @@ async function fetchFile(index, variantIndex, operation, keep, prefix) {
     releaseFile(file);
     throw error;
   }
+}
+
+// Without a preview there is no timing from the browser, so it is read from the file.
+async function readContainer(file, kind) {
+  try {
+    const { seconds, width, height } = await (await import('./gif-timing.js')).videoInfo(file.blob);
+    file.containerSeconds = seconds;
+    if (kind === 'gif') { Object.assign(file, { width, height }); await readOriginalGif(file); }
+  } catch (error) { diagnose('gif-timing-failed', errorInfo(error)); }
 }
 
 // X keeps only an MP4 of an uploaded GIF. "Original" copies that MP4's size and speed.
@@ -857,7 +867,8 @@ function stopFFmpeg(operation) {
 
 // Tries the browser's own converter first, then FFmpeg.
 async function makeGif(settings, operation) {
-  if (engineChoice !== 'ffmpeg') {
+  // The native converters play the video, so one without a preview goes straight to FFmpeg.
+  if (engineChoice !== 'ffmpeg' && videoFile().duration !== null) {
     try {
       setState('Reading the video', 'working');
       const { bytes, stats } = await runNative(settings, operation, engineChoice);
@@ -875,11 +886,13 @@ async function makeGif(settings, operation) {
 async function convertGif() {
   const file = videoFile();
   if (activeOperation || !file) return;
-  if (file.duration === null) {
+  // A video the browser would not preview has no duration; FFmpeg can still convert it.
+  const seconds = file.duration ?? file.containerSeconds;
+  if (!seconds) {
     setState('This browser cannot turn this video into a GIF. You can still download the MP4.', 'error');
     return;
   }
-  if (file.duration > CONFIG.maxGifSourceSeconds) {
+  if (seconds > CONFIG.maxGifSourceSeconds) {
     setState(`GIFs work for videos up to ${duration(CONFIG.maxGifSourceSeconds)} long. You can still download the MP4.`, 'error');
     return;
   }
@@ -887,7 +900,7 @@ async function convertGif() {
   try { settings = currentGifSettings(); }
   catch (error) { gifOptions.open = true; setState(networkFailureMessage(error), 'error'); return; }
 
-  diagnose('gif-conversion-start', { inputBytes: file.blob.size, durationSeconds: file.duration, ...settings, engineChoice });
+  diagnose('gif-conversion-start', { inputBytes: file.blob.size, durationSeconds: seconds, ...settings, engineChoice });
   const began = performance.now();
   let active;
   await run('gif-conversion', 'Reading the video', async (operation) => {
