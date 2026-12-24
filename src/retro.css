@@ -110,6 +110,9 @@
   .total + .total { justify-self: end; }
   .total:first-child dd { color: var(--hot); font: 34px/1 var(--osd); }
   .total:first-child dt { text-transform: lowercase; }
+  /* A seven-digit count no longer fits beside the heading in a narrow column. */
+  .activity { container-type: inline-size; }
+  @container (max-width: 479px) { .activity[data-long] dl { margin-top: 48px; } }
   .total + .total dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .share { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
   .share dd { text-align: right; font: 24px/1 var(--osd); }

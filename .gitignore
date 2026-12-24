@@ -18,3 +18,4 @@ playwright-report/
 !.env.example
 .wrangler/
 shortcut/*.shortcut
+tests/fixtures/

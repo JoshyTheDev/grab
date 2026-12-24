@@ -1,5 +1,5 @@
 import { attribute } from './attribution.js';
-import { recordExport } from './activity.js';
+import { recordExport, reportExports } from './activity.js';
 import { pulse, showProgress, showState } from './design.js';
 import { CONFIG, effectiveMemoryBudgetMiB, estimatedConversionMiB, memoryVideoLimit, shareLimit } from './config.js';
 import { convertNative } from './gif/native.js';
@@ -978,18 +978,22 @@ async function downloadCurrent() {
   }
   for (const file of ready) file.saved = true;
   if (!ios) {
+    const handed = [];
     for (const [index, file] of ready.entries()) {
       // Browsers drop downloads that start at the same moment.
       if (index) await new Promise((done) => { setTimeout(done, 400); });
       const blob = exportBlob(file);
       const url = blob === file.blob && ready.length === 1 ? file.url : URL.createObjectURL(blob);
       if (url !== file.url) deferDownloadRevocation(url);
-      saveThroughBrowser(asFile(file), url, owner);
+      handed.push(asFile(file));
+      saveThroughBrowser(handed.at(-1), url, owner);
     }
+    reportExports(handed);
     return;
   }
   // iOS reads the Blob only after its own "Download?" prompt is accepted, so this
-  // URL stays alive until the next download or until the media is replaced.
+  // URL stays alive until the next download or until the media is replaced. The page
+  // never learns the answer, so this export is not added to the worldwide totals.
   const file = asFile(ready[0]);
   retireDownloadUrl();
   downloadUrl = URL.createObjectURL(downloadBlob(file, true));
@@ -1012,7 +1016,7 @@ async function saveCurrent() {
   diagnose('share-requested', { files: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0), type: files[0].type });
   try {
     const outcome = await shareFiles(files);
-    if (outcome === 'shared') { recordExport(files); celebrate(owner); }
+    if (outcome === 'shared') { recordExport(files); reportExports(files); celebrate(owner); }
     diagnose(`share-${outcome}`);
   } catch (error) {
     diagnose('share-failed', errorInfo(error));

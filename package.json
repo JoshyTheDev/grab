@@ -11,7 +11,7 @@
     "test:unit": "node --test test-security.mjs test-media.mjs test-config.mjs test-release.mjs",
     "test:serve": "node scripts/serve-dist.mjs",
     "test:e2e": "playwright test",
-    "test": "npm run build && npm run check:bundle && npm run test:unit && npm run test:e2e",
+    "test": "VITE_GRAB_WORLDWIDE=true npm run build && npm run check:bundle && npm run test:unit && npm run test:e2e",
     "check:bundle": "node scripts/check-bundle.mjs"
   },
   "keywords": [],
@@ -28,6 +28,6 @@
     "vite": "8.4.5"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   }
 }

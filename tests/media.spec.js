@@ -5,6 +5,7 @@ import { test, expect } from '@playwright/test';
 const small = readFileSync(new URL('./fixtures/tiny.mp4', import.meta.url));
 const large = readFileSync(new URL('./fixtures/larger.mp4', import.meta.url));
 const cors = { 'access-control-allow-origin': '*' };
+const mb = (file) => `${(file.length / 1e6).toFixed(1)} MB`;
 const vid = (size) => `https://video.twimg.com/ext/pu/vid/avc1/${size}/a.mp4`;
 const variant = (size, bitrate) => ({ url: vid(size), bitrate, content_type: 'video/mp4' });
 const image = (color, codec) => execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `color=${color}:s=64x48`, '-frames:v', '1', '-f', 'image2pipe', '-c:v', codec, '-']);
@@ -61,8 +62,8 @@ test('quality: real variants only, chosen before downloading, and kept for reuse
   expect(files()).toEqual([]);
   const quality = page.locator('#quality');
   await expect(quality).toHaveValue('0');
-  await expect(quality.locator('option')).toHaveText(['Best available, 1080p, 7.6 MB', '720p, 0.1 MB', '360p, 0.1 MB']);
-  await expect(page.locator('#details')).toHaveText('0:04, 1920 × 1080, 7.6 MB'); // not the 4K the post claims
+  await expect(quality.locator('option')).toHaveText([`Best available, 1080p, ${mb(large)}`, `720p, ${mb(small)}`, `360p, ${mb(small)}`]);
+  await expect(page.locator('#details')).toHaveText(`0:04, 1920 × 1080, ${mb(large)}`); // not the 4K the post claims
 
   await quality.selectOption('1');
   await button(page, 'Get MP4').click();

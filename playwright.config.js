@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Playwright's WebKit on Linux sometimes refuses an intact video, or never answers, and plays
+// it on the next try. Only WebKit is retried, in a fresh browser, and a retry shows as "flaky".
+const webkitRetries = process.env.CI ? 2 : 0;
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
@@ -17,8 +21,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium-desktop', use: { ...devices['Desktop Chrome'], browserName: 'chromium' } },
     { name: 'firefox-desktop', use: { ...devices['Desktop Firefox'], browserName: 'firefox' } },
-    { name: 'webkit-desktop', use: { ...devices['Desktop Safari'], browserName: 'webkit' } },
-    { name: 'webkit-mobile-emulation', use: { ...devices['iPhone 16'], browserName: 'webkit' } },
+    { name: 'webkit-desktop', retries: webkitRetries, use: { ...devices['Desktop Safari'], browserName: 'webkit' } },
+    { name: 'webkit-mobile-emulation', retries: webkitRetries, use: { ...devices['iPhone 16'], browserName: 'webkit' } },
   ],
   webServer: {
     command: 'npm run test:serve',

@@ -1,6 +1,6 @@
 # Grab by Astronode
 
-A static, account-free client for saving videos, GIFs and images from public X posts. It has no backend, serverless function, homelab dependency, advertising, analytics, or tracking code.
+A static, account-free client for saving videos, GIFs and images from public X posts. Media goes straight from X to your browser. There is no homelab dependency, advertising, analytics or tracking code. The one server-side part is a small optional [statistics Worker](stats/worker.js) that keeps aggregate export totals, and receives reports unless you turn that off in Settings.
 
 The original Python CLI/FastAPI edition remains a separate self-hostable application. This standalone repository contains only the browser edition.
 
@@ -19,7 +19,7 @@ The local Vite server binds to `127.0.0.1:4173`. To run the production build, bu
 npm test
 ```
 
-For a clean machine, install the test browsers first with `npx playwright install chromium firefox webkit`. Linux WebKit may also need the distribution dependencies listed by Playwright's `install-deps` command. Browser tests use synthetic local media fixtures and simulated resolver/CDN responses; they do not load-test X or vxTwitter.
+For a clean machine, install the test browsers first with `npx playwright install chromium firefox webkit`, and generate the synthetic test videos with `node scripts/make-fixtures.mjs`. Run the Retro design with `GRAB_DESIGN=retro npx playwright test`. Linux WebKit may also need the distribution dependencies listed by Playwright's `install-deps` command. Browser tests use synthetic local media fixtures and simulated resolver/CDN responses; they do not load-test X or vxTwitter. Playwright's WebKit on Linux sometimes refuses an intact video and plays it on the next try, so CI retries the WebKit projects up to twice and reports those runs as flaky.
 
 ## Static architecture
 
@@ -78,21 +78,32 @@ Frames come from WebCodecs on HTTPS or localhost. Browsers hide WebCodecs from p
 - See [Privacy](legal/PRIVACY.md) for the data flows and hosting-provider disclosures.
 - `npm audit` and the lockfile protect the pinned build/runtime dependency graph. Third-party metadata remains a trust and availability dependency.
 
-Publication blockers and operator contact decisions are recorded in the private `legal/REVIEW-NOTES.md`.
-
 ## Licensing
 
 The local FFmpeg core is declared **GPL-2.0-or-later**; the `@ffmpeg/ffmpeg` wrapper is MIT. GPL-enabled codec components are linked into the core, so the wrapper's MIT licence does not remove the core's GPL obligations. The deployed output includes both licence texts, notices, and a corresponding-source offer at `/licences.html` and `/source.html`. `scripts/build-pages.mjs` generates those pages, `/privacy.html`, `/terms.html` and the licence pages from `legal/*.md` and `public/licenses/`; edit the sources, not the generated files.
 
-The current core is GPL-2.0-or-later. If retained, GPL-2.0-or-later is the straightforward project-licence recommendation for an integrated distribution, subject to owner and legal review. A minimal core may be feasible under LGPL-2.1-or-later if it excludes GPL/nonfree components and the resulting build is verified; that would permit more project-licence choices, but does not remove codec patent questions. No licence has been assigned to Grab's code. The owner must choose and add one before publication. Keep the Python edition's licensing decision independent.
+Grab's own code is licensed **GPL-2.0-or-later**; see [LICENSE](LICENSE). The Python edition's licence is a separate decision.
 
 The reduced-core experiment and its measured tradeoffs are recorded in [FFmpeg evaluation](FFMPEG-EVALUATION.md). It is not the distributed core: it used more peak renderer memory and converted more slowly in the measured 1080p case, despite a smaller download.
 
 ## Deployment
 
-See [Cloudflare Pages deployment and rollback](DEPLOYMENT.md). No public project has been created and this repo has not been deployed.
+The public site is https://grab.astronode.net, on Cloudflare Pages with a statistics Worker and D1 database, all on Free plans. See [deployment and rollback](DEPLOYMENT.md).
 
-The private preview keeps its existing activity history. Browser storage is scoped to an origin, so the public domain starts with fresh preferences and activity. On the public site, persistent local totals and worldwide reporting are separate choices.
+The private preview keeps its existing activity history. Browser storage is scoped to an origin, so the public domain starts with fresh preferences and activity. ## Worldwide totals
+
+The public site shows how many files people have exported. Reporting is **on by default**, and turning it off in Settings is remembered on that device. A report is four numbers (videos, GIFs, images, bytes) with no post, user or device identifier. Remembering local activity on the device is a separate setting, off by default.
+
+The totals count exports handed to a browser or share sheet, **not confirmed saves or exact downloads**. They miss people who turn reporting off, iOS downloads outside the share sheet, and anything over a limit. A desktop download still counts if you then cancel a Save dialog. Anyone can send a false report.
+
+| Safeguard in [stats/worker.js](stats/worker.js) | Limit |
+|---|---|
+| One report | 1 video up to 1 GiB, 1 GIF up to 128 MiB, or 8 images up to 32 MiB each |
+| All reports in one UTC day | 20,000 reports, 30,000 files and 1 TiB, checked in the same statement that writes |
+| One connecting IP, per Cloudflare location (approximate) | 10 reports and 30 reads a minute |
+| Page | Reads only while the totals are visible, every 5 minutes, backing off to hourly on failure |
+
+Downloads never wait for or depend on the statistics service. Setup is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Export comments are available for JPEG, PNG, GIF and compatible MP4s with a terminal metadata box. Existing MP4 comments, other MP4 layouts and WebP are exported unchanged. The preference to disable attribution keeps original downloads byte for byte. Converted GIFs are still generated locally.
 

@@ -52,6 +52,7 @@ function renderStats(section, { mp4, gif, image, bytes }) {
   }
   if (section.id === 'activity') section.querySelector('dt').textContent = total === 1 ? 'File' : 'Files';
   section.dataset.known = ''; // real numbers, as opposed to unavailable ones
+  section.toggleAttribute('data-long', values.files.length > 7); // a million files or more
   shown.set(section, values);
 }
 
@@ -66,9 +67,9 @@ function save(next) {
   render();
 }
 
-export function recordExport(files) {
-  const previous = read();
-  const next = { ...previous };
+// Adds files to a set of counts. Other types are not counted.
+function tally(files, into) {
+  const next = { ...into };
   for (const file of files) {
     const kind = file.type === 'video/mp4' ? 'mp4'
       : file.type === 'image/gif' ? 'gif' : file.type.startsWith('image/') ? 'image' : null;
@@ -76,8 +77,12 @@ export function recordExport(files) {
     next[kind] += 1;
     next.bytes += file.size;
   }
-  save(next);
-  reportExports(Object.fromEntries(Object.keys(next).map((key) => [key, next[key] - previous[key]])));
+  return next;
+}
+
+// "Exported" means handed to the browser or share sheet. No page can tell whether it was saved.
+export function recordExport(files) {
+  save(tally(files, read()));
 }
 
 persistentToggle.addEventListener('change', () => {
@@ -97,6 +102,7 @@ document.getElementById('activity-reset').addEventListener('click', () => {
 window.addEventListener('storage', (event) => { if (event.key === KEY || event.key === null) render(); });
 render();
 
+const PREFERENCE = 'grab-report-exports';
 const report = document.getElementById('report-exports');
 const world = document.getElementById('world-activity');
 const worldwideAvailable = location.origin === 'https://grab.astronode.net' &&
@@ -104,31 +110,37 @@ const worldwideAvailable = location.origin === 'https://grab.astronode.net' &&
 if (worldwideAvailable) {
   world.classList.remove('unconfigured');
   document.getElementById('report-option').hidden = false;
-  try { report.checked = localStorage.getItem('grab-report-exports') === 'yes'; } catch {}
+  document.getElementById('report-notice').hidden = false;
+  // On unless turned off. If storage cannot be read, "off" could not be remembered, so it starts off.
+  try { report.checked = localStorage.getItem(PREFERENCE) !== 'off'; } catch { report.checked = false; }
   window.addEventListener('storage', (event) => {
-    if (event.key === 'grab-report-exports' || event.key === null) report.checked = event.newValue === 'yes';
+    if (event.key === PREFERENCE || event.key === null) report.checked = event.newValue !== 'off';
   });
   report.addEventListener('change', () => {
     try {
-      if (report.checked) localStorage.setItem('grab-report-exports', 'yes');
-      else localStorage.removeItem('grab-report-exports');
+      if (report.checked) localStorage.removeItem(PREFERENCE);
+      else localStorage.setItem(PREFERENCE, 'off');
     } catch {}
   });
   startWorldwideRefresh();
 }
 
+// Totals are fetched only while they are on screen in a visible tab, and failures back off.
 function startWorldwideRefresh() {
-  const interval = 120_000;
+  const interval = 300_000;
+  const longest = 3_600_000;
   const output = document.getElementById('world-totals');
   const say = (text) => { if (output.textContent !== text) output.textContent = text; };
   let timer;
   let request;
+  let onScreen = false;
+  let wait = interval;
   let lastAttempt = -Infinity;
 
   function schedule() {
     clearTimeout(timer);
-    if (document.hidden || request) return;
-    timer = setTimeout(refresh, Math.max(0, interval - (performance.now() - lastAttempt)));
+    if (document.hidden || !onScreen || request) return;
+    timer = setTimeout(refresh, Math.max(0, wait - (performance.now() - lastAttempt)));
   }
 
   async function refresh() {
@@ -145,10 +157,13 @@ function startWorldwideRefresh() {
       const { mp4, gif, image, bytes } = await response.json();
       if (![mp4, gif, image, bytes].every((n) => Number.isSafeInteger(n) && n >= 0)) throw new Error();
       renderStats(world, { mp4, gif, image, bytes });
-      say('Reported by people who chose to contribute');
+      say('Exports reported by Grab users, not confirmed saves');
+      wait = interval;
     } catch {
-      if (!document.hidden) say(shown.has(world)
-        ? 'Refresh unavailable, showing the last totals' : 'Worldwide totals could not be loaded');
+      if (!document.hidden) {
+        wait = Math.min(wait * 2, longest);
+        say(shown.has(world) ? 'Refresh unavailable, showing the last totals' : 'Worldwide totals could not be loaded');
+      }
     } finally {
       clearTimeout(timeout);
       request = null;
@@ -156,6 +171,10 @@ function startWorldwideRefresh() {
     }
   }
 
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    schedule();
+  }, { rootMargin: '200px' }).observe(world);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       clearTimeout(timer);
@@ -167,13 +186,15 @@ function startWorldwideRefresh() {
     request?.abort();
   });
   output.textContent = 'Loading worldwide totals…';
-  schedule();
 }
 
-function reportExports(delta) {
+// One report for each export, however many files it holds.
+export function reportExports(files) {
   if (!worldwideAvailable || !report.checked) return;
+  const counts = tally(files, empty());
+  if (!(counts.mp4 + counts.gif + counts.image)) return;
   fetch('/api/stats', {
     method: 'POST', credentials: 'omit', redirect: 'error', keepalive: true,
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(delta),
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(counts),
   }).catch(() => {});
 }

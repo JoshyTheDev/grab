@@ -142,8 +142,8 @@
           <input id="remember-activity" type="checkbox" role="switch">
         </label>
         <label id="report-option" class="setting-option" hidden>
-          <span>Contribute to worldwide export totals<small>Shares file counts, types and bytes with Grab through Cloudflare.</small></span>
-          <input id="report-exports" type="checkbox" role="switch">
+          <span>Contribute to worldwide export totals<small>Adds your exports to the public totals: counts, types and sizes only.</small></span>
+          <input id="report-exports" type="checkbox" role="switch" autocomplete="off">
         </label>
         <button id="activity-reset" type="button">Reset activity</button>
         <p id="settings-status" role="status" class="settings-note"></p>
@@ -151,7 +151,7 @@
       </dialog>
 
       <footer>
-        <p>Post lookups share the post ID and your IP address with FxTwitter or vxTwitter.</p>
+        <p>Post lookups share the post ID and your IP address with FxTwitter or vxTwitter.<span id="report-notice" hidden> Export counts and sizes join the public totals unless you turn that off in Settings.</span></p>
         <p>Independent of X Corp. Save only media you have permission to save.</p>
         <nav aria-label="Supporting pages"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of Use</a><a href="/licences.html">Licences</a><a href="/source.html">FFmpeg Source</a></nav>
       </footer>
