@@ -107,7 +107,8 @@ test('fetches only public metadata and trusted X CDN media, then downloads a pla
 });
 
 // This one stays on the large file in WebKit, whose Linux build sometimes misreads a Blob over 2 MiB
-// (see under-2mib.mp4 in scripts/make-fixtures.mjs). The preview then hangs and this can time out.
+// (see under-2mib.mp4 in scripts/make-fixtures.mjs). The download completes, the preview never answers,
+// and after 15 s the app says the MP4 is ready without one. WebKit is given long enough to see that.
 test('downloads a larger local fixture', async ({ page }, testInfo) => {
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
@@ -117,7 +118,7 @@ test('downloads a larger local fixture', async ({ page }, testInfo) => {
     body: largerFixture,
   }) });
   await requestPost(page);
-  await expect(page.getByText(/MP4 is ready/)).toBeVisible();
+  await expect(page.getByText(/MP4 is ready/)).toBeVisible(testInfo.project.use.browserName === 'webkit' ? { timeout: 20_000 } : {});
   expect(largerFixture.byteLength).toBeGreaterThan(5 * 1048576);
   expect(await page.locator('#details').textContent()).toContain(`${(largerFixture.byteLength / 1e6).toFixed(1)} MB`);
   const [download] = await Promise.all([
