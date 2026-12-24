@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 
 const fixture = readFileSync(new URL('./fixtures/tiny.mp4', import.meta.url));
 const largerFixture = readFileSync(new URL('./fixtures/larger.mp4', import.meta.url));
+const under2MiBFixture = readFileSync(new URL('./fixtures/under-2mib.mp4', import.meta.url));
 const longFixture = readFileSync(new URL('./fixtures/long.mp4', import.meta.url));
 const videoOne = 'https://video.twimg.com/xgrab-test/one.mp4';
 const videoTwo = 'https://video.twimg.com/xgrab-test/two.mp4';
@@ -105,6 +106,9 @@ test('fetches only public metadata and trusted X CDN media, then downloads a pla
   expect(external.sort()).toEqual(['api.fxtwitter.com', 'api.vxtwitter.com', 'video.twimg.com', 'video.twimg.com']);
 });
 
+// This one stays on the large file in WebKit, whose Linux build sometimes misreads a Blob over 2 MiB
+// (see under-2mib.mp4 in scripts/make-fixtures.mjs). The download completes, the preview never answers,
+// and after 15 s the app says the MP4 is ready without one. WebKit is given long enough to see that.
 test('downloads a larger local fixture', async ({ page }, testInfo) => {
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
@@ -114,7 +118,7 @@ test('downloads a larger local fixture', async ({ page }, testInfo) => {
     body: largerFixture,
   }) });
   await requestPost(page);
-  await expect(page.getByText(/MP4 is ready/)).toBeVisible();
+  await expect(page.getByText(/MP4 is ready/)).toBeVisible(testInfo.project.use.browserName === 'webkit' ? { timeout: 20_000 } : {});
   expect(largerFixture.byteLength).toBeGreaterThan(5 * 1048576);
   expect(await page.locator('#details').textContent()).toContain(`${(largerFixture.byteLength / 1e6).toFixed(1)} MB`);
   const [download] = await Promise.all([
@@ -310,13 +314,17 @@ test('loads FFmpeg only for GIF, converts locally, downloads, and reuses the MP4
 });
 
 test('converts a 1080p source without filter graph memory failure', async ({ page }, testInfo) => {
+  // WebKit gets the same frames under 2 MiB; see under-2mib.mp4 in scripts/make-fixtures.mjs.
+  const webkit = testInfo.project.use.browserName === 'webkit';
+  const clip = webkit ? under2MiBFixture : largerFixture;
+  if (webkit) expect(clip.byteLength).toBeLessThan(2 * 1048576);
   await page.goto('/?engine=ffmpeg');
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
     status: 200,
     contentType: 'video/mp4',
-    headers: { 'access-control-allow-origin': '*', 'content-length': String(largerFixture.byteLength) },
-    body: largerFixture,
+    headers: { 'access-control-allow-origin': '*', 'content-length': String(clip.byteLength) },
+    body: clip,
   }) });
   await requestPost(page);
   await expect(page.getByText(/MP4 is ready/)).toBeVisible();
@@ -403,9 +411,13 @@ async function convertFixture(page, testInfo, engine) {
   await page.goto(`/?diagnostics=1${engine ? `&engine=${engine}` : ''}`);
   let wasmCalls = 0;
   page.on('request', (request) => { if (request.url().includes('ffmpeg-core.wasm.gz')) wasmCalls += 1; });
+  // WebKit on Linux cannot be relied on to read a Blob video over 2 MiB (see make-fixtures.mjs).
+  const webkit = testInfo.project.use.browserName === 'webkit';
+  const clip = webkit ? under2MiBFixture : largerFixture;
+  if (webkit) expect(clip.byteLength).toBeLessThan(2 * 1048576);
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
-    status: 200, contentType: 'video/mp4', headers: { 'access-control-allow-origin': '*', 'content-length': String(largerFixture.byteLength) }, body: largerFixture,
+    status: 200, contentType: 'video/mp4', headers: { 'access-control-allow-origin': '*', 'content-length': String(clip.byteLength) }, body: clip,
   }) });
   await requestPost(page);
   await expect(page.getByText(/MP4 is ready/)).toBeVisible();
