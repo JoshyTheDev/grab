@@ -106,6 +106,8 @@ test('fetches only public metadata and trusted X CDN media, then downloads a pla
   expect(external.sort()).toEqual(['api.fxtwitter.com', 'api.vxtwitter.com', 'video.twimg.com', 'video.twimg.com']);
 });
 
+// This one stays on the large file in WebKit, whose Linux build sometimes misreads a Blob over 2 MiB
+// (see under-2mib.mp4 in scripts/make-fixtures.mjs). The preview then hangs and this can time out.
 test('downloads a larger local fixture', async ({ page }, testInfo) => {
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
