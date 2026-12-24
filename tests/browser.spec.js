@@ -523,12 +523,14 @@ const oversizeFFmpegOutput = (page, count) => page.addInitScript(({ count, size 
   } });
 }, { count, size: overLimit });
 
-async function convertGifPost(page) {
+async function convertGifPost(page, clip, width, height) {
   await page.route('https://api.fxtwitter.com/**', (route) => route.fulfill({
     headers: { 'access-control-allow-origin': '*' },
-    json: { code: 200, tweet: { media: { all: [{ type: 'gif', url: videoOne, width: 160, height: 90, variants: [{ url: videoOne, bitrate: 0, content_type: 'video/mp4' }] }] } } },
+    json: { code: 200, tweet: { media: { all: [{ type: 'gif', url: videoOne, width, height, variants: [{ url: videoOne, bitrate: 0, content_type: 'video/mp4' }] }] } } },
   }));
-  await mockVideo(page, videoOne);
+  await mockVideo(page, videoOne, { handle: (route) => route.fulfill({
+    status: 200, contentType: 'video/mp4', headers: { 'access-control-allow-origin': '*', 'content-length': String(clip.byteLength) }, body: clip,
+  }) });
   await page.goto('/?engine=ffmpeg&diagnostics=1');
   await findPost(page);
   await page.getByRole('button', { name: 'Convert to GIF' }).click();
@@ -536,18 +538,26 @@ async function convertGifPost(page) {
 
 test('makes an FFmpeg GIF smaller when the original size comes out too large', async ({ page }, testInfo) => {
   await oversizeFFmpegOutput(page, 1);
-  await convertGifPost(page);
-  await expect(page.getByRole('status')).toHaveText('GIF is ready at 160 px, because the original size came out too large', { timeout: 40000 });
-  expect((await saveGif(page, testInfo)).streams[0].codec_name).toBe('gif');
+  await convertGifPost(page, under2MiBFixture, 1920, 1080);
+  await expect(page.getByRole('status')).toHaveText('GIF is ready at 480 px, because the original size came out too large', { timeout: 40000 });
+  expect((await saveGif(page, testInfo)).streams[0].width).toBe(480);
   // FFmpeg has to be allowed past the limit, or a cut-off GIF would look like one that fitted.
   expect(await page.evaluate(() => window.__fileLimits)).toEqual([String(overLimit), String(overLimit)]);
 });
 
 test('says so when an FFmpeg GIF cannot fit the limit even when reduced', async ({ page }) => {
   await oversizeFFmpegOutput(page, 2);
-  await convertGifPost(page);
+  await convertGifPost(page, under2MiBFixture, 1920, 1080);
   await expect(page.getByRole('status')).toContainText('exceeds the configured 32 MiB limit', { timeout: 40000 });
   await expect(page.getByRole('button', { name: 'Download GIF' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__fileLimits.length)).toBe(2);
+});
+
+test('does not repeat an identical conversion when a small GIF is over the limit', async ({ page }) => {
+  await oversizeFFmpegOutput(page, 1);
+  await convertGifPost(page, fixture, 160, 90);
+  await expect(page.getByRole('status')).toContainText('exceeds the configured 32 MiB limit', { timeout: 40000 });
+  expect(await page.evaluate(() => window.__fileLimits.length)).toBe(1);
 });
 
 test('keeps the original size and speed of a GIF post that cannot be previewed', async ({ page }) => {

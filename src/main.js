@@ -917,7 +917,10 @@ async function convertGif() {
       try { result = await makeGif(settings, operation); }
       catch (error) {
         if (!error.final || settings.preset !== 'original' || operation.cancelled) throw error;
-        settings = { width: Math.min(settings.width, GIF_PRESETS.balanced.width), fps: Math.min(settings.fps, GIF_PRESETS.balanced.fps), preset: 'balanced' };
+        const smaller = { width: Math.min(settings.width, GIF_PRESETS.balanced.width), fps: Math.min(settings.fps, GIF_PRESETS.balanced.fps), preset: 'balanced' };
+        // A small, slow GIF has nothing to give up; converting it again would only fail again.
+        if (smaller.width === settings.width && smaller.fps === settings.fps) throw error;
+        settings = smaller;
         reduced = true;
         result = await makeGif(settings, operation);
       }
