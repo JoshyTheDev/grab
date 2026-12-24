@@ -311,13 +311,17 @@ test('loads FFmpeg only for GIF, converts locally, downloads, and reuses the MP4
 });
 
 test('converts a 1080p source without filter graph memory failure', async ({ page }, testInfo) => {
+  // WebKit gets the same frames under 2 MiB; see under-2mib.mp4 in scripts/make-fixtures.mjs.
+  const webkit = testInfo.project.use.browserName === 'webkit';
+  const clip = webkit ? under2MiBFixture : largerFixture;
+  if (webkit) expect(clip.byteLength).toBeLessThan(2 * 1048576);
   await page.goto('/?engine=ffmpeg');
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
     status: 200,
     contentType: 'video/mp4',
-    headers: { 'access-control-allow-origin': '*', 'content-length': String(largerFixture.byteLength) },
-    body: largerFixture,
+    headers: { 'access-control-allow-origin': '*', 'content-length': String(clip.byteLength) },
+    body: clip,
   }) });
   await requestPost(page);
   await expect(page.getByText(/MP4 is ready/)).toBeVisible();

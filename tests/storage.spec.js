@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 
-const fixture = readFileSync(new URL('./fixtures/larger.mp4', import.meta.url));
+const read = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
+// WebKit's Linux build sometimes misreads a Blob video over 2 MiB; see scripts/make-fixtures.mjs.
+let fixture;
+test.beforeEach(({ browserName }) => {
+  const webkit = browserName === 'webkit';
+  fixture = read(webkit ? 'under-2mib.mp4' : 'larger.mp4');
+  if (webkit) expect(fixture.byteLength).toBeLessThan(2 * 1048576);
+});
 const video = 'https://video.twimg.com/xgrab-test/one.mp4';
 const cors = { 'access-control-allow-origin': '*' };
 
