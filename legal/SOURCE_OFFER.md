@@ -38,7 +38,7 @@ Get-FileHash ffmpeg-core-corresponding-source.tar.gz -Algorithm SHA256
 
 Complete archive SHA-256: `efb6aaf527f4e00ae807213351d68795303d09f196d67176147cb5c5dccda3ff`.
 
-The un-split archive is also prepared locally at `source-offer/ffmpeg-core-corresponding-source.tar.gz` for review. The source offer must be deployed beside the core binary; this project has not been deployed.
+The un-split archive is also prepared locally at `source-offer/ffmpeg-core-corresponding-source.tar.gz` for review. The source offer must be deployed beside the core binary so recipients can download matching source from the same site.
 
 ## Notices and patent scope
 
