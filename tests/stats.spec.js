@@ -22,8 +22,11 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 // because WebKit would otherwise send them to the real host.
 const held = [];
 const hold = (route) => { held.push(route); };
+// A test can also end while a reply is still being prepared, so those are waited for.
+const answering = new Set();
 test.afterEach(async () => {
   await Promise.all(held.splice(0).map((route) => route.abort().catch(() => {})));
+  await Promise.allSettled(answering);
 });
 
 function database() {
@@ -53,7 +56,7 @@ async function open(page, { media = [video], userAgent = DESKTOP, share, api, re
   }, { userAgent, share });
   // The suite's Retro setting is stored for the local origin only, so repeat it here.
   if (process.env.GRAB_DESIGN === 'retro') await page.addInitScript(() => localStorage.setItem('grab-design', 'retro'));
-  await page.route(/^https:/, async (route) => {
+  const answer = async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin === ORIGIN && url.pathname === '/api/stats') {
@@ -73,6 +76,11 @@ async function open(page, { media = [video], userAgent = DESKTOP, share, api, re
     if (url.hostname === 'video.twimg.com') return route.fulfill({ contentType: 'video/mp4', headers: cors, body: fixture });
     if (url.hostname === 'pbs.twimg.com') return route.fulfill({ contentType: 'image/jpeg', headers: cors, body: jpg });
     return route.abort();
+  };
+  await page.route(/^https:/, (route) => {
+    const reply = answer(route).finally(() => answering.delete(reply));
+    answering.add(reply);
+    return reply;
   });
   await page.goto(`${ORIGIN}/`);
   await expect(page.locator('#world-activity'), 'build with VITE_GRAB_WORLDWIDE=true').not.toHaveClass(/unconfigured/);
