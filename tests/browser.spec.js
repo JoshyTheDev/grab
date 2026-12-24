@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 
 const fixture = readFileSync(new URL('./fixtures/tiny.mp4', import.meta.url));
 const largerFixture = readFileSync(new URL('./fixtures/larger.mp4', import.meta.url));
+const under2MiBFixture = readFileSync(new URL('./fixtures/under-2mib.mp4', import.meta.url));
 const longFixture = readFileSync(new URL('./fixtures/long.mp4', import.meta.url));
 const videoOne = 'https://video.twimg.com/xgrab-test/one.mp4';
 const videoTwo = 'https://video.twimg.com/xgrab-test/two.mp4';
@@ -403,9 +404,13 @@ async function convertFixture(page, testInfo, engine) {
   await page.goto(`/?diagnostics=1${engine ? `&engine=${engine}` : ''}`);
   let wasmCalls = 0;
   page.on('request', (request) => { if (request.url().includes('ffmpeg-core.wasm.gz')) wasmCalls += 1; });
+  // WebKit on Linux cannot be relied on to read a Blob video over 2 MiB (see make-fixtures.mjs).
+  const webkit = testInfo.project.use.browserName === 'webkit';
+  const clip = webkit ? under2MiBFixture : largerFixture;
+  if (webkit) expect(clip.byteLength).toBeLessThan(2 * 1048576);
   await mockMetadata(page, { mediaURLs: [videoOne] });
   await mockVideo(page, videoOne, { handle: async (route) => route.fulfill({
-    status: 200, contentType: 'video/mp4', headers: { 'access-control-allow-origin': '*', 'content-length': String(largerFixture.byteLength) }, body: largerFixture,
+    status: 200, contentType: 'video/mp4', headers: { 'access-control-allow-origin': '*', 'content-length': String(clip.byteLength) }, body: clip,
   }) });
   await requestPost(page);
   await expect(page.getByText(/MP4 is ready/)).toBeVisible();
