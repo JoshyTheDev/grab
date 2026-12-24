@@ -22,11 +22,24 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebK
 // because WebKit would otherwise send them to the real host.
 const held = [];
 const hold = (route) => { held.push(route); };
-// A test can also end while a reply is still being prepared, so those are waited for.
+// A test can also end while a reply is still being prepared, so those are waited for,
+// but not for ever.
 const answering = new Set();
+const REPLY_LIMIT = 5000;
+async function finished(replies, limit) {
+  let timer;
+  const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`A reply was still being prepared after ${limit} ms`)), limit); });
+  try { await Promise.race([Promise.allSettled(replies), late]); } finally { clearTimeout(timer); }
+}
 test.afterEach(async () => {
   await Promise.all(held.splice(0).map((route) => route.abort().catch(() => {})));
-  await Promise.allSettled(answering);
+  const replies = [...answering];
+  answering.clear(); // so that one stuck reply does not fail the tests after this one
+  await finished(replies, REPLY_LIMIT);
+});
+
+test('teardown stops waiting for a reply that never finishes', async () => {
+  await expect(finished([new Promise(() => {})], 100)).rejects.toThrow('still being prepared after 100 ms');
 });
 
 function database() {
