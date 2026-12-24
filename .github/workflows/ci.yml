@@ -23,22 +23,6 @@ jobs:
         run: npm test
       - name: Browser tests (Retro)
         run: GRAB_DESIGN=retro npx playwright test --output=test-results/retro
-      # TEMPORARY diagnostic for PR #1, to be removed before review. It never fails the job.
-      - name: Diagnostic - large-file WebKit tests with GStreamer logging
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          GST_DEBUG=qtdemux:2 DEBUG=pw:browser npx playwright test tests/browser.spec.js tests/storage.spec.js tests/media.spec.js \
-            -g 'downloads a larger local fixture|1080p source without filter|keeps one temporary file|long video still downloads|quality: real variants only' \
-            --project=webkit-desktop --project=webkit-mobile-emulation --repeat-each=30 --workers=2 --fully-parallel --retries=0 --trace=off \
-            --output="$RUNNER_TEMP/diagnostic" > "$RUNNER_TEMP/diagnostic.log" 2>&1 || true
-          echo "== summary"; grep -E '^ +[0-9]+ (passed|failed|flaky|skipped)' "$RUNNER_TEMP/diagnostic.log" || true
-          echo "== failures per test"; grep -E '✘' "$RUNNER_TEMP/diagnostic.log" | sed -E 's/.*✘ +[0-9]+ //; s/ \([0-9.]+m?s\)$//' | sort | uniq -c || true
-          echo "== bogus atom size lines: $(grep -c 'bogus size' "$RUNNER_TEMP/diagnostic.log")"
-          grep -m20 'bogus size' "$RUNNER_TEMP/diagnostic.log" | cut -c1-300 || true
-          echo "== distinct bogus sizes"; grep -oE 'bogus size [0-9]+' "$RUNNER_TEMP/diagnostic.log" | sort | uniq -c || true
-          echo "== bytes of larger.mp4 at 2 MiB + each top-level atom offset"
-          node -e "const d=require('fs').readFileSync('tests/fixtures/larger.mp4');for(let o=0;o+8<=d.length;){const n=d.readUInt32BE(o);if(o+2097156<=d.length)console.log(d.toString('latin1',o+4,o+8),'offset',o,'->',d.readUInt32BE(2097152+o));if(n<8)break;o+=n}"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
