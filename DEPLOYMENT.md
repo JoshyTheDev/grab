@@ -47,6 +47,12 @@ After deploying, check the CSP and security headers, that `/ffmpeg/ffmpeg-core.w
 
 The sitemap is `https://grab.astronode.net/sitemap.xml`, and `robots.txt` points to it. Cloudflare prepends its own managed rules to `robots.txt`. After changing a page, update its `lastmod` in `public/sitemap.xml`.
 
+Bing and other IndexNow search engines can be told about changed pages without an account. The key is public by design and is the file `public/9650ae395b0a2b08800286371ce416f1.txt`:
+
+```sh
+curl 'https://api.indexnow.org/indexnow?url=https://grab.astronode.net/&key=9650ae395b0a2b08800286371ce416f1'
+```
+
 Google Search Console needs a one-off setup by the site owner: add `grab.astronode.net` as a property, verify it, submit the sitemap, then use **URL inspection → Request indexing** for the home page and each guide.
 
 ## Roll back
