@@ -21,6 +21,10 @@ npm test
 
 For a clean machine, install the test browsers first with `npx playwright install chromium firefox webkit`, and generate the synthetic test videos with `node scripts/make-fixtures.mjs`. Run the Retro design with `GRAB_DESIGN=retro npx playwright test`. Linux WebKit may also need the distribution dependencies listed by Playwright's `install-deps` command. Browser tests use synthetic local media fixtures and simulated resolver/CDN responses; they do not load-test X or vxTwitter. Playwright's WebKit on Linux sometimes refuses an intact video and plays it on the next try, so CI retries the WebKit projects up to twice and reports those runs as flaky.
 
+## Search and guide pages
+
+The guides are Markdown in [content/](content/), turned into pages by `scripts/build-pages.mjs` alongside the legal pages. Titles and descriptions are in its `PAGES` list; the home page's are in `index.html`. Keep the guides true to what the app does. `test-seo.mjs` checks addresses, the sitemap and structured data.
+
 ## Static architecture
 
 1. The page accepts `x.com` and `twitter.com` status links. Appending `/video/N` or `/photo/N` selects attachment N.

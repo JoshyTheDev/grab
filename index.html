@@ -9,8 +9,25 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>Grab by Astronode · save media from X</title>
-    <meta name="description" content="Save videos, GIFs and images from public X posts in your browser." />
+    <title>X (Twitter) Video &amp; GIF Downloader for iPhone · Grab</title>
+    <meta name="description" content="Save videos, GIFs and images from public X (Twitter) posts. Paste a link and save to Photos on iPhone. Works in your browser: no app or account." />
+    <link rel="canonical" href="https://grab.astronode.net/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Grab by Astronode" />
+    <meta property="og:title" content="Grab: X (Twitter) video and GIF downloader" />
+    <meta property="og:description" content="Save videos, GIFs and images from public X posts, on iPhone, Android or a computer. No app or account." />
+    <meta property="og:url" content="https://grab.astronode.net/" />
+    <meta property="og:image" content="https://grab.astronode.net/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Grab by Astronode: X video and GIF downloader" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@graph":[
+        {"@type":"WebSite","@id":"https://grab.astronode.net/#website","url":"https://grab.astronode.net/","name":"Grab by Astronode","alternateName":"Grab"},
+        {"@type":"WebApplication","@id":"https://grab.astronode.net/#app","url":"https://grab.astronode.net/","name":"Grab by Astronode","description":"Save videos, GIFs and images from public X (Twitter) posts in your web browser.","applicationCategory":"MultimediaApplication","operatingSystem":"iOS, Android, Windows, macOS, Linux","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"GBP"}}
+      ]}
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -21,7 +38,7 @@
       </header>
 
       <div class="stage">
-      <h1 class="sr-only">Grab</h1>
+      <h1 class="sr-only">Grab: X (Twitter) video and GIF downloader</h1>
       <!--mark:gr-->
       <!--mark:scan-->
       <div class="hold">
@@ -147,15 +164,30 @@
         </label>
         <button id="activity-reset" type="button">Reset activity</button>
         <p id="settings-status" role="status" class="settings-note"></p>
-        <p class="settings-note"><a href="/privacy.html">Privacy details</a></p>
+        <p class="settings-note"><a href="/privacy">Privacy details</a></p>
       </dialog>
 
       <footer>
         <p>Post lookups share the post ID and your IP address with FxTwitter or vxTwitter.<span id="report-notice" hidden> Export counts and sizes join the public totals unless you turn that off in Settings.</span></p>
         <p>Independent of X Corp. Save only media you have permission to save.</p>
-        <nav aria-label="Supporting pages"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms of Use</a><a href="/licences.html">Licences</a><a href="/source.html">FFmpeg Source</a></nav>
+        <nav aria-label="Supporting pages"><a href="/privacy">Privacy</a><a href="/terms">Terms of Use</a><a href="/licences">Licences</a><a href="/source">FFmpeg Source</a></nav>
       </footer>
     </main>
+    <section class="about" aria-labelledby="about-heading">
+      <h2 id="about-heading">Download videos and GIFs from X (Twitter)</h2>
+      <p>Grab saves the video, GIF or images from a public X post in your own browser. On iPhone the file can go straight to Photos. There is no app to install, no account and no advertising.</p>
+      <ol>
+        <li>In X, tap the share button on a post and choose <strong>Copy link</strong>.</li>
+        <li>Paste the link into the box at the top of this page.</li>
+        <li>Tap <strong>Get MP4</strong>, or choose <strong>GIF</strong> and convert it, then download.</li>
+      </ol>
+      <nav aria-label="Guides">
+        <a href="/download-x-video-iphone">Save X videos on iPhone</a>
+        <a href="/save-x-gif-iphone">Save X GIFs on iPhone</a>
+        <a href="/download-x-video-android-computer">Android, Windows and Mac</a>
+        <a href="/x-video-not-saving">Fix a video that will not save</a>
+      </nav>
+    </section>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

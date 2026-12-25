@@ -8,7 +8,7 @@
     "prep-assets": "node scripts/copy-ffmpeg-assets.mjs",
     "dev": "npm run prep-assets && vite --host 127.0.0.1 --port 4173 --strictPort",
     "build": "npm run prep-assets && vite build",
-    "test:unit": "node --test test-security.mjs test-media.mjs test-config.mjs test-release.mjs",
+    "test:unit": "node --test test-security.mjs test-media.mjs test-config.mjs test-release.mjs test-seo.mjs",
     "test:serve": "node scripts/serve-dist.mjs",
     "test:e2e": "playwright test",
     "test": "VITE_GRAB_WORLDWIDE=true npm run build && npm run check:bundle && npm run test:unit && npm run test:e2e",

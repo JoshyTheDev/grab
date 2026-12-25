@@ -24,7 +24,7 @@ GRAB_DESIGN=retro npx playwright test
 
 ## Set up your own copy
 
-1. Change the hostname in `stats/wrangler.toml`, `stats/worker.js` (`ORIGIN`), `src/activity.js` and `tests/stats.spec.js`.
+1. Change the hostname in `stats/wrangler.toml`, `stats/worker.js` (`ORIGIN`), `src/activity.js` and `tests/stats.spec.js`. For search engines, also change `SITE` in `scripts/build-pages.mjs`, the addresses in `index.html`, `public/robots.txt` and `public/sitemap.xml`, and the `pages.dev` rules in `public/_headers`.
 2. Create the database with `wrangler d1 create grab-stats` and put its ID in `stats/wrangler.toml`.
 3. In `stats/`, run `wrangler d1 execute grab-stats --remote --file schema.sql`, then `wrangler deploy`.
 4. Create a Pages project, add your hostname as its custom domain, and deploy the site as below.
@@ -42,6 +42,12 @@ A database created by the first Worker (before 1.1.0) needs `wrangler d1 execute
 Without `VITE_GRAB_WORLDWIDE=true` the site has no reporting. Other build settings are in `.env.example`; they end up in the public JavaScript, so never put secrets there.
 
 After deploying, check the CSP and security headers, that `/ffmpeg/ffmpeg-core.wasm.gz` arrives as `application/wasm` with `Content-Encoding: gzip`, that MP4 and GIF exports work, and that `/api/stats` returns four numbers. Test reporting with reporting switched off or with requests intercepted, so the public totals are not inflated.
+
+## Search engines
+
+The sitemap is `https://grab.astronode.net/sitemap.xml`, and `robots.txt` points to it. Cloudflare prepends its own managed rules to `robots.txt`. After changing a page, update its `lastmod` in `public/sitemap.xml`.
+
+Google Search Console needs a one-off setup by the site owner: add `grab.astronode.net` as a property, verify it, submit the sitemap, then use **URL inspection → Request indexing** for the home page and each guide.
 
 ## Roll back
 

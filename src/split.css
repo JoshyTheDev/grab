@@ -110,6 +110,9 @@
   .changed { animation: split-count .5s var(--soft); }
 
   .extras, footer { color: var(--dim); font-size: 12px; line-height: 18px; }
+  .about { color: var(--dim); border-top: 2px solid var(--fg); }
+  .about :is(h2, strong, nav a) { color: var(--fg); }
+  .about h2 { margin-bottom: 14px; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.03em; }
   footer p { max-width: 90ch; }
   footer nav { gap: 0 20px; }
   footer a { text-decoration: none; }

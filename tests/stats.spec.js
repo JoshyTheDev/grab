@@ -31,7 +31,10 @@ async function finished(replies, limit) {
   const late = new Promise((_, fail) => { timer = setTimeout(() => fail(new Error(`A reply was still being prepared after ${limit} ms`)), limit); });
   try { await Promise.race([Promise.allSettled(replies), late]); } finally { clearTimeout(timer); }
 }
-test.afterEach(async () => {
+test.afterEach(async ({ context }) => {
+  // WebKit releases a request still being intercepted when its page closes, such as a totals
+  // read begun as the test ended. Offline, it goes nowhere.
+  await context.setOffline(true);
   await Promise.all(held.splice(0).map((route) => route.abort().catch(() => {})));
   const replies = [...answering];
   answering.clear(); // so that one stuck reply does not fail the tests after this one
