@@ -128,6 +128,9 @@
   footer { padding-top: 16px; border-top: 4px solid var(--off); }
   .page footer { padding-top: 20px; }
   footer p { max-width: 78ch; }
+  .about { color: var(--dim); border-top: 4px solid var(--off); }
+  .about :is(strong, nav a) { color: var(--fg); }
+  .about h2 { margin-bottom: 12px; color: var(--hot); font: 34px/1 var(--osd); }
   footer nav { gap: 0 24px; }
 
   /* The menu opens like a tube warming up, from a line to a full picture. */
@@ -166,6 +169,7 @@
   article th { color: var(--dim); font-weight: 400; }
   article td:first-child { font-weight: 700; }
   article li::marker { content: "■  "; color: var(--hot); font-size: 10px; }
+  article ol li::marker { content: counter(list-item) ". "; font-size: 16px; }
   .page footer { margin-top: 40px; }
 
   @media (hover: hover) {

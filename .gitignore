@@ -6,7 +6,11 @@ __pycache__/
 *.log
 test-results/
 playwright-report/
-# Generated from legal/ and public/licenses/ by scripts/build-pages.mjs
+# Generated from content/, legal/ and public/licenses/ by scripts/build-pages.mjs
+/404.html
+/download-x-video-*.html
+/save-x-gif-iphone.html
+/x-video-not-saving.html
 /privacy.html
 /terms.html
 /licences.html

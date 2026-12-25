@@ -22,7 +22,7 @@ for (const line of headerFile.split(/\r?\n/)) {
 const mime = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'], ['.svg', 'image/svg+xml'], ['.txt', 'text/plain; charset=utf-8'],
-  ['.wasm', 'application/wasm'], ['.gz', 'application/octet-stream'],
+  ['.xml', 'application/xml'], ['.png', 'image/png'], ['.wasm', 'application/wasm'], ['.gz', 'application/octet-stream'],
 ]);
 const server = createServer(async (request, response) => {
   if (!['GET', 'HEAD'].includes(request.method || '')) { response.writeHead(405).end(); return; }
@@ -33,12 +33,15 @@ const server = createServer(async (request, response) => {
   try { pathname = decodeURIComponent(url.pathname); }
   catch { response.writeHead(400).end(); return; }
   if (pathname.endsWith('/')) pathname += 'index.html';
-  const file = resolve(root, `.${pathname}`);
+  let file = resolve(root, `.${pathname}`);
   if (file !== root && !file.startsWith(`${root}${sep}`)) { response.writeHead(403).end(); return; }
-  let info;
-  try { info = await stat(file); }
-  catch { response.writeHead(404).end(); return; }
-  if (!info.isFile()) { response.writeHead(404).end(); return; }
+  // As Cloudflare Pages does: "/name" serves name.html, and anything unknown gets 404.html.
+  const found = (path) => stat(path).then((info) => (info.isFile() ? info : null), () => null);
+  let status = 200;
+  let info = await found(file);
+  if (!info && (info = await found(`${file}.html`))) file = `${file}.html`;
+  if (!info) { status = 404; file = resolve(root, '404.html'); info = await found(file); }
+  if (!info) { response.writeHead(404).end(); return; }
 
   const headers = { 'content-type': mime.get(extname(file)) || 'application/octet-stream', 'content-length': String(info.size) };
   for (const item of groups) {
@@ -50,7 +53,7 @@ const server = createServer(async (request, response) => {
   delete headers['strict-transport-security'];
   // Pages is HTTPS-only, while the test server is intentionally localhost HTTP.
   headers['content-security-policy'] = headers['content-security-policy']?.replace('; upgrade-insecure-requests', '');
-  response.writeHead(200, headers);
+  response.writeHead(status, headers);
   if (request.method === 'HEAD') response.end(); else createReadStream(file).pipe(response);
 });
 

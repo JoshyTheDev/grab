@@ -114,7 +114,8 @@ footer nav a { line-height: 44px; }
 article { max-width: 72ch; overflow-wrap: break-word; }
 article h1 { text-wrap: balance; }
 article p, article ul, article table, article pre { margin: 0 0 20px; }
-article ul { padding-left: 24px; }
+article :is(ul, ol) { padding-left: 24px; }
+article ol { margin: 0 0 20px; }
 article li { margin-bottom: 8px; }
 article code { overflow-wrap: anywhere; }
 article pre { padding: 16px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -167,3 +168,13 @@ article th:nth-child(2) { width: 48%; }
 }
 .stage > svg { pointer-events: none; }
 :root[data-theme=retro] .field:has(#post-url:focus) #new-link { color: var(--bg); }
+
+/* What Grab does, in words, below the downloader's own screen. */
+.about { padding: 40px max(20px, env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); font-size: 16px; line-height: 26px; }
+.about > * { max-width: 68ch; }
+.about :is(p, ol) { margin: 0 0 16px; }
+.about ol { padding-left: 24px; }
+.about li { margin-bottom: 6px; }
+.about nav, .page footer nav[aria-label=Guides] { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.about nav a { display: inline-block; line-height: 44px; }
+@media (min-width: 900px) { .about { padding-left: 40px; padding-right: 40px; } }

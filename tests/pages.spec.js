@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import { PAGES } from '../scripts/build-pages.mjs';
+import { GUIDES, PAGES } from '../scripts/build-pages.mjs';
 
 // Reduces Markdown, licence text and rendered pages to bare words so they can be compared.
 const words = (text) => text.match(/[\p{L}\p{N}]+/gu).join(' ');
 const plain = (source, file) => (file.endsWith('.md')
-  ? source.replace(/^```\w*$/gm, '').replace(/\[((?:`[^`]*`|[^\]])*)\]\([^)]+\)/g, '$1').replace(/^\|[-| :]+\|$/gm, '')
+  ? source.replace(/^```\w*$/gm, '').replace(/\[((?:`[^`]*`|[^\]])*)\]\([^)]+\)/g, '$1').replace(/^\d+\. /gm, '').replace(/\*\*/g, '').replace(/^\|[-| :]+\|$/gm, '')
   : source);
 
 for (const [name, title, file] of PAGES) {
@@ -47,4 +47,27 @@ test('the app links to every main supporting page', async ({ page }) => {
     await page.getByRole('navigation').getByRole('link', { name: link }).click();
     await expect(page.locator('article h1')).toHaveText(heading);
   }
+});
+
+test('the home page explains itself and links to every guide, without moving the downloader', async ({ page }) => {
+  await page.goto('/');
+  for (const [slug, label] of GUIDES) {
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Guides' }).getByRole('link', { name: label }).click();
+    await expect(page).toHaveURL(new RegExp(`/${slug}$`));
+    await expect(page.locator('article h1')).toBeVisible();
+  }
+  await page.goto('/');
+  const [app, about] = await Promise.all(['main.app', '.about'].map((selector) => page.locator(selector).boundingBox()));
+  expect(about.y).toBeGreaterThanOrEqual(app.y + app.height - 1);
+});
+
+test('unknown addresses are reported as missing, and crawlers get real files', async ({ request }) => {
+  const missing = await request.get('/no-such-page');
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toContain('Page not found');
+  expect(await (await request.get('/robots.txt')).text()).toContain('Sitemap:');
+  expect(await (await request.get('/sitemap.xml')).text()).toContain('<urlset');
+  const image = await request.get('/og.png');
+  expect(image.headers()['content-type']).toBe('image/png');
 });
