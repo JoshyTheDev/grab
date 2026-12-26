@@ -74,6 +74,12 @@ See the [full privacy notice](legal/PRIVACY.md). Questions: contact@astronode.ne
 
 ---
 
+### Self-hosting
+
+Looking to host it yourself? Follow the [self-hosting guide](docs/SELF_HOSTING.md) to run Grab on your home network.
+
+---
+
 ### Licence
 
 Grab is licensed under [GPL-2.0-or-later](LICENSE). Third-party components keep their own licences: see the [third-party notices](legal/THIRD_PARTY_NOTICES.md) and [FFmpeg source](legal/SOURCE_OFFER.md).
