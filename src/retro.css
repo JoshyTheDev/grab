@@ -217,7 +217,7 @@
     .share::before, .share::after { height: 22px; }
     footer:not(.page footer) { display: flex; justify-content: space-between; align-items: end; gap: 48px; }
     footer:not(.page footer) nav { flex-wrap: nowrap; }
-    footer:not(.page footer) a { line-height: 24px; white-space: nowrap; }
+    footer:not(.page footer) nav a { line-height: 24px; white-space: nowrap; }
     .page { padding: 32px 56px; }
     article h1 { font-size: 84px; }
   }

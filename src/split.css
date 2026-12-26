@@ -116,6 +116,7 @@
   footer p { max-width: 90ch; }
   footer nav { gap: 0 20px; }
   footer a { text-decoration: none; }
+  footer p a { text-decoration: underline; text-underline-offset: 3px; }
   /* Text controls are underlined from the middle outwards. */
   #settings-open, footer nav a { position: relative; }
   :is(#settings-open, footer nav a)::after { content: ""; position: absolute; inset: auto 0 calc(50% - 12px); height: 2px; background: currentColor; scale: 0 1; transition: scale .25s var(--soft); }
@@ -225,7 +226,7 @@
     .activity > p { grid-column: 2; margin-top: 0; }
     footer:not(.page footer) { display: flex; justify-content: space-between; gap: 20px 48px; }
     footer:not(.page footer) nav { flex-wrap: nowrap; margin-left: auto; }
-    footer:not(.page footer) a { line-height: 24px; white-space: nowrap; }
+    footer:not(.page footer) nav a { line-height: 24px; white-space: nowrap; }
     .page { padding: 28px 40px; }
     .page > header { margin-bottom: 64px; }
     .back .mark-gr { width: 150px; translate: 0 20px; }
