@@ -4,7 +4,7 @@ set -eu
 target=${1:?provide a new output directory}
 mkdir -- "$target"
 cp -R .env.example .gitignore README.md DEPLOYMENT.md FFMPEG-EVALUATION.md RESOLVER-RESEARCH.md \
-  .github index.html package.json package-lock.json playwright.config.js vite.config.js wrangler.toml \
+  .github docs index.html package.json package-lock.json playwright.config.js vite.config.js wrangler.toml \
   test-*.mjs src stats source-offer "$target/"
 mkdir "$target/public" "$target/legal" "$target/scripts" "$target/tests" "$target/shortcut"
 cp -R public/_headers public/*.png public/favicon.svg public/theme.js public/fonts public/licenses public/source "$target/public/"
