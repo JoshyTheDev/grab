@@ -1,5 +1,10 @@
 <p align="center">
-  <a href="https://grab.astronode.net"><img alt="Grab. Save videos and GIFs from X. Click to open Grab." src="docs/images/grab-banner.png" width="100%"></a>
+  <a href="https://grab.astronode.net">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/grab-banner-dark.png">
+      <img alt="Grab. Save videos and GIFs from X. Click to open Grab." src="docs/images/grab-banner.png" width="100%">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
